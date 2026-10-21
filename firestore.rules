@@ -1,0 +1,569 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================
+    // AUTENTICAÇÃO
+    // =========================================================
+
+    function loggedIn() {
+      return request.auth != null;
+    }
+
+    // =========================================================
+    // ADMINISTRADOR
+    // =========================================================
+
+    function adminUserExists() {
+      return loggedIn() &&
+        exists(
+          /databases/$(database)/documents/admin_users/$(request.auth.uid)
+        );
+    }
+
+    function adminUser() {
+      return get(
+        /databases/$(database)/documents/admin_users/$(request.auth.uid)
+      );
+    }
+
+    function isAdmin() {
+      return adminUserExists() &&
+        adminUser().data.role == 'admin' &&
+        adminUser().data.active == true;
+    }
+
+    // =========================================================
+    // USUÁRIO DO RESTAURANTE
+    // =========================================================
+    //
+    // Compatibilidade com duas estruturas:
+    //
+    // 1) RECOMENDADA:
+    //    restaurant_users/{UID_DO_FIREBASE_AUTH}
+    //
+    // 2) LEGADA/COMPATIBILIDADE:
+    //    restaurant_users/{restaurantId}
+    //    Nesse caso o documento precisa ter:
+    //    termsAcceptedUid == request.auth.uid
+    //
+    // Isso evita liberar um restaurante para alterar dados de outro.
+
+    function restaurantUserByUidExists() {
+      return loggedIn() &&
+        exists(
+          /databases/$(database)/documents/restaurant_users/$(request.auth.uid)
+        );
+    }
+
+    function restaurantUserByUid() {
+      return get(
+        /databases/$(database)/documents/restaurant_users/$(request.auth.uid)
+      );
+    }
+
+    function restaurantUserByRestaurantIdExists(restaurantId) {
+      return loggedIn() &&
+        restaurantId is string &&
+        restaurantId.size() > 0 &&
+        exists(
+          /databases/$(database)/documents/restaurant_users/$(restaurantId)
+        );
+    }
+
+    function restaurantUserByRestaurantId(restaurantId) {
+      return get(
+        /databases/$(database)/documents/restaurant_users/$(restaurantId)
+      );
+    }
+
+    function isRestaurantUser() {
+      return restaurantUserByUidExists() &&
+        restaurantUserByUid().data.role == 'restaurant';
+    }
+
+    function managesRestaurantByUid(restaurantId) {
+      return restaurantUserByUidExists() &&
+        restaurantUserByUid().data.role == 'restaurant' &&
+        restaurantUserByUid().data.restaurantId == restaurantId;
+    }
+
+    function managesRestaurantByRestaurantDocument(restaurantId) {
+      return restaurantUserByRestaurantIdExists(restaurantId) &&
+        restaurantUserByRestaurantId(restaurantId).data.role == 'restaurant' &&
+        restaurantUserByRestaurantId(restaurantId).data.restaurantId == restaurantId &&
+        restaurantUserByRestaurantId(restaurantId).data.termsAcceptedUid == request.auth.uid;
+    }
+
+    function managesRestaurant(restaurantId) {
+      return loggedIn() &&
+        (
+          managesRestaurantByUid(restaurantId) ||
+          managesRestaurantByRestaurantDocument(restaurantId)
+        );
+    }
+
+    // =========================================================
+    // CRIAÇÃO DE PEDIDOS PELO CLIENTE
+    // =========================================================
+
+    function validNewOrder() {
+      return loggedIn() &&
+        request.resource.data.keys().hasAll([
+          'source',
+          'orderId',
+          'customerId',
+          'restaurantId',
+          'restaurantName',
+          'items',
+          'itemCount',
+          'total',
+          'paymentMethod',
+          'paymentStatus',
+          'status'
+        ]) &&
+        request.resource.data.source == 'customer_app' &&
+        request.resource.data.orderId is string &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.restaurantId is string &&
+        request.resource.data.restaurantName is string &&
+        request.resource.data.items is list &&
+        request.resource.data.itemCount is int &&
+        request.resource.data.itemCount >= 1 &&
+        request.resource.data.total is number &&
+        request.resource.data.total >= 0 &&
+        request.resource.data.paymentMethod is string &&
+        request.resource.data.paymentStatus is string &&
+        (
+          (
+            request.resource.data.paymentMethod == 'Pix' &&
+            (
+              (
+                request.resource.data.status == 'Aguardando pagamento' &&
+                request.resource.data.paymentStatus == 'Aguardando pagamento'
+              ) ||
+              (
+                request.resource.data.status ==
+                  'Aguardando confirmação do Pix' &&
+                request.resource.data.paymentStatus ==
+                  'Pagamento informado pelo cliente' &&
+                request.resource.data.keys().hasAll([
+                  'pixPaymentReportedAt'
+                ]) &&
+                request.resource.data.pixPaymentReportedAt == request.time
+              )
+            )
+          ) ||
+          (
+            request.resource.data.paymentMethod != 'Pix' &&
+            request.resource.data.status == 'Aguardando confirmação' &&
+            request.resource.data.paymentStatus == 'Pagamento na entrega'
+          )
+        );
+    }
+
+    // =========================================================
+    // CLIENTE INFORMA PAGAMENTO PIX
+    // =========================================================
+
+    function validCustomerPixReport() {
+      return loggedIn() &&
+        resource.data.keys().hasAll([
+          'customerId',
+          'paymentMethod',
+          'status'
+        ]) &&
+        resource.data.customerId == request.auth.uid &&
+        resource.data.paymentMethod == 'Pix' &&
+        resource.data.status == 'Aguardando pagamento' &&
+        request.resource.data.status ==
+          'Aguardando confirmação do Pix' &&
+        request.resource.data.paymentStatus ==
+          'Pagamento informado pelo cliente' &&
+        request.resource.data
+          .diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            'status',
+            'paymentStatus',
+            'pixPaymentReportedAt',
+            'updatedAt'
+          ]);
+    }
+
+    // =========================================================
+    // TRANSIÇÕES DE STATUS DOS PEDIDOS
+    // =========================================================
+
+    function validOrderTransition() {
+      let before = resource.data.status;
+      let after = request.resource.data.status;
+
+      return after == before ||
+
+        (
+          before == 'Aguardando pagamento' &&
+          after == 'Cancelado'
+        ) ||
+
+        (
+          before == 'Aguardando confirmação do Pix' &&
+          after in [
+            'Confirmado',
+            'Cancelado'
+          ]
+        ) ||
+
+        (
+          before == 'Aguardando confirmação' &&
+          after in [
+            'Confirmado',
+            'Cancelado'
+          ]
+        ) ||
+
+        (
+          before == 'Confirmado' &&
+          after in [
+            'Preparando',
+            'Em preparo',
+            'Cancelado'
+          ]
+        ) ||
+
+        (
+          before in [
+            'Preparando',
+            'Em preparo'
+          ] &&
+          after in [
+            'Saiu para entrega',
+            'A caminho',
+            'Cancelado'
+          ]
+        ) ||
+
+        (
+          before in [
+            'Saiu para entrega',
+            'A caminho'
+          ] &&
+          after in [
+            'Entregue',
+            'Cancelado'
+          ]
+        );
+    }
+
+    // =========================================================
+    // ADMINISTRADORES
+    // =========================================================
+
+    match /admin_users/{userId} {
+
+      // O usuário pode ler o próprio documento.
+      // Um administrador ativo pode visualizar todos.
+      allow read: if loggedIn() &&
+        (
+          request.auth.uid == userId ||
+          isAdmin()
+        );
+
+      // Somente administradores ativos podem cadastrar,
+      // editar ou excluir outros administradores.
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================================================
+    // USUÁRIOS DOS RESTAURANTES
+    // =========================================================
+
+    match /restaurant_users/{userId} {
+
+      // Estrutura recomendada: documento com ID igual ao UID.
+      // Compatibilidade: também permite ler o próprio vínculo legado,
+      // quando termsAcceptedUid corresponde ao usuário autenticado.
+      allow read: if loggedIn() &&
+        (
+          request.auth.uid == userId ||
+          isAdmin() ||
+          (
+            resource.data.termsAcceptedUid == request.auth.uid
+          )
+        );
+
+      // Somente administrador cria ou exclui vínculos.
+      allow create, delete: if isAdmin();
+
+      // O restaurante pode atualizar somente os campos do próprio aceite.
+      allow update: if isAdmin() ||
+        (
+          loggedIn() &&
+          (
+            request.auth.uid == userId ||
+            resource.data.termsAcceptedUid == request.auth.uid
+          ) &&
+          request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'termsAccepted',
+              'termsAcceptedAt',
+              'termsVersion',
+              'termsAcceptedBy',
+              'termsAcceptedUid',
+              'termsAcceptedSource'
+            ]) &&
+          request.resource.data.termsAccepted == true &&
+          request.resource.data.termsAcceptedAt == request.time &&
+          request.resource.data.termsVersion == '1.0' &&
+          request.resource.data.termsAcceptedUid == request.auth.uid &&
+          request.resource.data.termsAcceptedSource == 'restaurant_panel' &&
+          request.resource.data.termsAcceptedBy == request.auth.token.email
+        );
+    }
+
+    // =========================================================
+    // PERFIS DOS CLIENTES
+    // =========================================================
+
+    match /customer_profiles/{userId} {
+
+      allow read: if loggedIn() &&
+        (
+          request.auth.uid == userId ||
+          isAdmin()
+        );
+
+      allow create: if loggedIn() &&
+        request.auth.uid == userId;
+
+      allow update: if loggedIn() &&
+        (
+          request.auth.uid == userId ||
+          isAdmin()
+        );
+
+      allow delete: if loggedIn() &&
+        (
+          request.auth.uid == userId ||
+          isAdmin()
+        );
+    }
+
+    // =========================================================
+    // PEDIDOS
+    // =========================================================
+
+    match /pedidos/{pedidoId} {
+
+      allow create: if
+        validNewOrder() ||
+        isAdmin();
+
+      allow read: if loggedIn() &&
+        (
+          isAdmin() ||
+
+          managesRestaurant(resource.data.restaurantId) ||
+
+          (
+            resource.data.keys().hasAll(['customerId']) &&
+            resource.data.customerId == request.auth.uid
+          )
+        );
+
+      allow update: if
+
+        isAdmin() ||
+
+        validCustomerPixReport() ||
+
+        (
+          managesRestaurant(resource.data.restaurantId) &&
+          request.resource.data.restaurantId == resource.data.restaurantId &&
+          request.resource.data
+            .diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              'status',
+              'paymentStatus',
+              'pixPaymentConfirmedAt',
+              'updatedAt'
+            ]) &&
+          validOrderTransition()
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // =========================================================
+    // PRODUTOS — COLEÇÃO EM PORTUGUÊS
+    // =========================================================
+
+    match /produtos/{productId} {
+
+      allow read: if true;
+
+      allow create: if
+        isAdmin() ||
+        (
+          request.resource.data.restaurantId is string &&
+          managesRestaurant(
+            request.resource.data.restaurantId
+          )
+        );
+
+      allow update: if
+        isAdmin() ||
+        (
+          resource.data.restaurantId is string &&
+          request.resource.data.restaurantId == resource.data.restaurantId &&
+          managesRestaurant(
+            resource.data.restaurantId
+          )
+        );
+
+      allow delete: if
+        isAdmin() ||
+        (
+          resource.data.restaurantId is string &&
+          managesRestaurant(
+            resource.data.restaurantId
+          )
+        );
+    }
+
+    // =========================================================
+    // PRODUTOS — COLEÇÃO EM INGLÊS
+    // =========================================================
+
+    match /products/{productId} {
+
+      allow read: if true;
+
+      allow create: if
+        isAdmin() ||
+        (
+          request.resource.data.restaurantId is string &&
+          managesRestaurant(
+            request.resource.data.restaurantId
+          )
+        );
+
+      allow update: if
+        isAdmin() ||
+        (
+          resource.data.restaurantId is string &&
+          request.resource.data.restaurantId == resource.data.restaurantId &&
+          managesRestaurant(
+            resource.data.restaurantId
+          )
+        );
+
+      allow delete: if
+        isAdmin() ||
+        (
+          resource.data.restaurantId is string &&
+          managesRestaurant(
+            resource.data.restaurantId
+          )
+        );
+    }
+
+    // =========================================================
+    // CONFIGURAÇÕES DOS RESTAURANTES
+    // =========================================================
+
+    match /settings/{restaurantId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if
+        isAdmin() ||
+        managesRestaurant(restaurantId);
+    }
+
+    match /restaurant_settings/{restaurantId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if
+        isAdmin() ||
+        managesRestaurant(restaurantId);
+    }
+
+    // =========================================================
+    // RESTAURANTES — COLEÇÃO EM INGLÊS
+    // =========================================================
+
+    match /restaurants/{restaurantId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if
+        isAdmin() ||
+        managesRestaurant(restaurantId);
+    }
+
+    // =========================================================
+    // RESTAURANTES — COLEÇÃO EM PORTUGUÊS
+    // =========================================================
+
+    match /restaurantes/{restaurantId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if
+        isAdmin() ||
+        managesRestaurant(restaurantId);
+    }
+
+    // =========================================================
+    // BANNERS DO PAINEL ADMINISTRATIVO
+    // =========================================================
+
+    match /admin_banners/{bannerId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Compatibilidade caso o painel use "banners".
+    match /banners/{bannerId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================================================
+    // CONFIGURAÇÕES GERAIS DA PLATAFORMA
+    // =========================================================
+
+    match /platform_settings/{documentId} {
+
+      allow read: if true;
+
+      allow create, update, delete: if isAdmin();
+    }
+
+    // =========================================================
+    // RELATÓRIOS MENSAIS
+    // =========================================================
+
+    match /monthly_reports/{reportId} {
+      allow read, write: if isAdmin();
+    }
+
+    // =========================================================
+    // BLOQUEIO PADRÃO
+    // =========================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
