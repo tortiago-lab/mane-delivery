@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/restaurant.dart';
 import '../../providers/restaurant_provider.dart';
@@ -407,6 +408,22 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openWhatsApp() async {
+    try {
+      final opened = await launchUrl(
+        Uri.parse('https://wa.me/5591984080242'),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        _showInformation('Não foi possível abrir o WhatsApp. Tente novamente.');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showInformation('Não foi possível abrir o WhatsApp. Tente novamente.');
+      }
+    }
+  }
+
   void _openRestaurant(_HomeRestaurant restaurant) {
     Navigator.pushNamed(
       context,
@@ -541,59 +558,80 @@ class _HomeScreenState extends State<HomeScreen> {
                         width < 600 ? 9 : 15,
                         desktop ? 12 : 9,
                       ),
-                      child: desktop
-                          ? Row(
-                              children: [
-                                SizedBox(
-                                  width: width >= 1160 ? 290 : 230,
-                                  height: 97,
-                                  child: _buildOfficialLogo(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Align(
+                            alignment: Alignment.topRight,
+                            child: TextButton(
+                              onPressed: _openWhatsApp,
+                              child: const Text(
+                                'Fale com a gente',
+                                style: TextStyle(
+                                  color: _accentColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(child: _buildSearchField()),
-                                const SizedBox(width: 12),
-                                SizedBox(
-                                  width: width >= 1160 ? 215 : 175,
-                                  child: _buildLocationCard(restaurantProvider),
-                                ),
-                                const SizedBox(width: 8),
-                                _HeaderButton(
-                                  onPressed: () => _showInformation(
-                                    'As notificações do Mané Delivery aparecerão aqui.',
-                                  ),
-                                ),
-                              ],
-                            )
-                          : Column(
-                              children: [
-                                Row(
+                              ),
+                            ),
+                          ),
+                          desktop
+                              ? Row(
                                   children: [
-                                    Expanded(
-                                      flex: 5,
-                                      child: SizedBox(
-                                        height: width < 380 ? 69 : 84,
-                                        child: _buildOfficialLogo(),
-                                      ),
+                                    SizedBox(
+                                      width: width >= 1160 ? 290 : 230,
+                                      height: 97,
+                                      child: _buildOfficialLogo(),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      flex: 4,
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _buildSearchField()),
+                                    const SizedBox(width: 12),
+                                    SizedBox(
+                                      width: width >= 1160 ? 215 : 175,
                                       child: _buildLocationCard(
                                         restaurantProvider,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
+                                    const SizedBox(width: 8),
                                     _HeaderButton(
                                       onPressed: () => _showInformation(
                                         'As notificações do Mané Delivery aparecerão aqui.',
                                       ),
                                     ),
                                   ],
+                                )
+                              : Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 5,
+                                          child: SizedBox(
+                                            height: width < 380 ? 69 : 84,
+                                            child: _buildOfficialLogo(),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          flex: 4,
+                                          child: _buildLocationCard(
+                                            restaurantProvider,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        _HeaderButton(
+                                          onPressed: () => _showInformation(
+                                            'As notificações do Mané Delivery aparecerão aqui.',
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _buildSearchField(),
+                                  ],
                                 ),
-                                const SizedBox(height: 8),
-                                _buildSearchField(),
-                              ],
-                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
