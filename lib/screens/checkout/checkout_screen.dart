@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/product.dart';
 import '../../services/firebase_order_service.dart';
+import '../../services/delivery_fee_resolver.dart';
 import '../orders/order_tracking_screen.dart';
 import '../orders/orders_screen.dart';
 import '../profile/profile_screen.dart';
@@ -60,7 +61,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   _AddressData? _addressData;
 
   Map<String, double> _deliveryFees = <String, double>{};
-  String? _selectedDeliveryFeeKey;
   String? _selectedDeliveryNeighborhood;
   double? _selectedDeliveryFee;
 
@@ -99,7 +99,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool get _usesNeighborhoodDeliveryFees => _deliveryFees.isNotEmpty;
 
   bool get _deliveryFeeSelected {
-    return !_usesNeighborhoodDeliveryFees || _selectedDeliveryFee != null;
+    return !_loadingProfile &&
+        !_loadingDeliveryFees &&
+        !_deliveryFeesLoadFailed &&
+        _hasAddress &&
+        (!_usesNeighborhoodDeliveryFees || _selectedDeliveryFee != null);
   }
 
   double get _effectiveDeliveryFee {
@@ -434,42 +438,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   String _normalizeNeighborhood(String value) {
-    var normalized = value.trim().toLowerCase();
-
-    const replacements = <String, String>{
-      'á': 'a',
-      'à': 'a',
-      'ã': 'a',
-      'â': 'a',
-      'ä': 'a',
-      'é': 'e',
-      'è': 'e',
-      'ê': 'e',
-      'ë': 'e',
-      'í': 'i',
-      'ì': 'i',
-      'î': 'i',
-      'ï': 'i',
-      'ó': 'o',
-      'ò': 'o',
-      'õ': 'o',
-      'ô': 'o',
-      'ö': 'o',
-      'ú': 'u',
-      'ù': 'u',
-      'û': 'u',
-      'ü': 'u',
-      'ç': 'c',
-    };
-
-    replacements.forEach((from, to) {
-      normalized = normalized.replaceAll(from, to);
-    });
-
-    normalized = normalized.replaceAll(RegExp(r'[^a-z0-9]+'), '-');
-    normalized = normalized.replaceAll(RegExp(r'^-+|-+$'), '');
-
-    return normalized;
+    return DeliveryFeeResolver.normalize(value);
   }
 
   String _deliveryNeighborhoodLabel(String key) {
@@ -509,77 +478,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         .join(' ');
   }
 
-  String? _findDeliveryFeeKeyForNeighborhood(String neighborhood) {
-    final normalizedNeighborhood = _normalizeNeighborhood(neighborhood);
-
-    if (normalizedNeighborhood.isEmpty) {
-      return null;
-    }
-
-    for (final key in _deliveryFees.keys) {
-      if (_normalizeNeighborhood(key) == normalizedNeighborhood) {
-        return key;
-      }
-    }
-
-    return null;
-  }
-
   void _syncDeliveryFeeWithNeighborhood(String neighborhood) {
     if (!mounted || !_usesNeighborhoodDeliveryFees) {
       return;
     }
 
-    final matchedKey = _findDeliveryFeeKeyForNeighborhood(neighborhood);
+    final matchedKey = DeliveryFeeResolver.findNeighborhoodKey(
+      _deliveryFees,
+      neighborhood,
+    );
 
     setState(() {
       if (matchedKey == null) {
-        _selectedDeliveryFeeKey = null;
         _selectedDeliveryNeighborhood = null;
         _selectedDeliveryFee = null;
       } else {
-        _selectedDeliveryFeeKey = matchedKey;
         _selectedDeliveryNeighborhood = _deliveryNeighborhoodLabel(matchedKey);
         _selectedDeliveryFee = _deliveryFees[matchedKey];
       }
 
       _pendingPixOrder = null;
-    });
-  }
-
-  void _selectDeliveryFeeKey(String key) {
-    if (!_canEditCheckout()) return;
-    if (!mounted) {
-      return;
-    }
-
-    final fee = _deliveryFees[key];
-
-    if (fee == null) {
-      return;
-    }
-
-    final neighborhoodLabel = _deliveryNeighborhoodLabel(key);
-
-    setState(() {
-      _selectedDeliveryFeeKey = key;
-      _selectedDeliveryNeighborhood = neighborhoodLabel;
-      _selectedDeliveryFee = fee;
-      _pendingPixOrder = null;
-
-      final currentAddress = _addressData;
-
-      if (currentAddress != null &&
-          _normalizeNeighborhood(currentAddress.neighborhood) !=
-              _normalizeNeighborhood(neighborhoodLabel)) {
-        final updatedAddress = currentAddress.copyWith(
-          neighborhood: neighborhoodLabel,
-        );
-
-        _addressData = updatedAddress;
-        _deliveryAddress = updatedAddress.fullAddress;
-        _addressFromProfile = false;
-      }
     });
   }
 
@@ -661,15 +579,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         continue;
       }
 
-      final fees = _extractDeliveryFees(document.data());
-
-      if (fees.isNotEmpty) {
-        debugPrint(
-          'Taxas de entrega carregadas pelo documento: '
-          '$candidateId -> $fees',
-        );
-        return fees;
-      }
+      return _extractDeliveryFees(document.data());
     }
 
     // Última tentativa: procura o restaurante pelo nome entre os documentos.
@@ -684,24 +594,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         continue;
       }
 
-      final fees = _extractDeliveryFees(document.data());
-
-      if (fees.isNotEmpty) {
-        debugPrint(
-          'Taxas de entrega carregadas pelo restaurante encontrado: '
-          '${document.id} -> $fees',
-        );
-        return fees;
-      }
+      return _extractDeliveryFees(document.data());
     }
 
-    debugPrint(
-      'Nenhum deliveryFees encontrado para '
-      'restaurantId="${widget.restaurantId}" '
-      'restaurantName="${widget.restaurantName}".',
-    );
-
-    return <String, double>{};
+    throw StateError('Restaurante não encontrado para calcular a entrega.');
   }
 
   Future<void> _loadDeliveryFees() async {
@@ -723,8 +619,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       setState(() {
         _deliveryFees = sortedFees;
+        _selectedDeliveryFee = null;
+        _selectedDeliveryNeighborhood = null;
+        _pendingPixOrder = null;
         _loadingDeliveryFees = false;
-        _deliveryFeesLoadFailed = sortedFees.isEmpty;
+        _deliveryFeesLoadFailed = false;
       });
 
       final currentNeighborhood = _addressData?.neighborhood.trim() ?? '';
@@ -738,8 +637,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (!mounted) return;
 
-      // Compatibilidade: se não for possível ler deliveryFees, o checkout
-      // continua usando widget.deliveryFee como fazia antes.
+      // Do not charge a fallback fee when the configured rates could not load.
       setState(() {
         _deliveryFees = <String, double>{};
         _loadingDeliveryFees = false;
@@ -748,232 +646,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  Future<void> _openDeliveryNeighborhoodPicker() async {
-    if (_confirmingOrder || _pixFlowActive) {
-      return;
-    }
-
-    if (_loadingDeliveryFees) {
-      _showMessage('Aguarde o carregamento das taxas de entrega.', error: true);
-      return;
-    }
-
-    if (_deliveryFees.isEmpty) {
-      if (_deliveryFeesLoadFailed) {
-        _showMessage(
-          'Não foi possível carregar as taxas por bairro. '
-          'A taxa padrão será utilizada.',
-          error: true,
-        );
-      }
-
-      return;
-    }
-
-    final selectedKey = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        final entries = _deliveryFees.entries.toList();
-
-        return Align(
-          alignment: Alignment.bottomCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 650),
-            child: Container(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.82,
-              ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(29)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 45,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD5DADF),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          const SizedBox(height: 22),
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.delivery_dining_rounded,
-                                color: _accentColor,
-                                size: 27,
-                              ),
-                              SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  'Escolha o bairro',
-                                  style: TextStyle(
-                                    color: _primaryColor,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 7),
-                          const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'A taxa de entrega será calculada '
-                              'automaticamente pelo bairro.',
-                              style: TextStyle(
-                                color: _mutedColor,
-                                fontSize: 14,
-                                height: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Flexible(
-                      child: ListView.separated(
-                        shrinkWrap: true,
-                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                        itemCount: entries.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 9),
-                        itemBuilder: (context, index) {
-                          final entry = entries[index];
-                          final selected = entry.key == _selectedDeliveryFeeKey;
-                          final label = _deliveryNeighborhoodLabel(entry.key);
-
-                          return Material(
-                            color: selected
-                                ? const Color(0xFFE7F6EC)
-                                : _backgroundColor,
-                            borderRadius: BorderRadius.circular(17),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(17),
-                              onTap: () {
-                                Navigator.pop(sheetContext, entry.key);
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 15,
-                                  vertical: 14,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(17),
-                                  border: Border.all(
-                                    color: selected
-                                        ? _successColor.withValues(alpha: 0.45)
-                                        : _borderColor,
-                                  ),
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 43,
-                                      height: 43,
-                                      decoration: BoxDecoration(
-                                        color: selected
-                                            ? Colors.white
-                                            : _accentColor.withValues(
-                                                alpha: 0.12,
-                                              ),
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                      child: Icon(
-                                        selected
-                                            ? Icons.check_rounded
-                                            : Icons.location_on_outlined,
-                                        color: selected
-                                            ? _successColor
-                                            : _accentColor,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        label,
-                                        style: const TextStyle(
-                                          color: _primaryColor,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      entry.value == 0
-                                          ? 'Grátis'
-                                          : _formatPrice(entry.value),
-                                      style: TextStyle(
-                                        color: entry.value == 0
-                                            ? _successColor
-                                            : _primaryColor,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-
-    if (selectedKey == null || !mounted) {
-      return;
-    }
-
-    _selectDeliveryFeeKey(selectedKey);
-    _showMessage(
-      'Taxa de entrega atualizada para '
-      '${_deliveryNeighborhoodLabel(selectedKey)}.',
-    );
-  }
-
   Future<bool> _ensureDeliveryFeeSelected() async {
-    if (_loadingDeliveryFees) {
-      _showMessage('Aguarde o carregamento das taxas de entrega.', error: true);
+    if (_loadingProfile || _loadingDeliveryFees) {
+      _showMessage('Aguarde o cálculo da entrega pelo seu cadastro.');
       return false;
     }
-
-    if (!_usesNeighborhoodDeliveryFees) {
-      return true;
+    if (_deliveryFeesLoadFailed) {
+      setState(() => _loadingDeliveryFees = true);
+      await _loadDeliveryFees();
+      if (!mounted) return false;
+      if (_deliveryFeesLoadFailed) {
+        _showMessage(
+          'Não foi possível calcular a entrega. Tente novamente.',
+          error: true,
+        );
+        return false;
+      }
     }
-
-    if (_selectedDeliveryFee != null) {
-      return true;
+    if (!_hasAddress) {
+      await _openCustomerProfile();
+      return false;
     }
-
+    if (_deliveryFeeSelected) return true;
     _showMessage(
-      'Escolha o bairro para calcular a taxa de entrega.',
+      'O restaurante não atende o bairro do seu cadastro. '
+      'Confira seu endereço no perfil ou escolha outro restaurante.',
       error: true,
     );
-
-    await _openDeliveryNeighborhoodPicker();
-
-    return mounted && _selectedDeliveryFee != null;
+    return false;
   }
 
   Future<void> _loadCustomerProfile() async {
@@ -1039,6 +739,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           loadedAddress.isValid;
 
       setState(() {
+        _pendingPixOrder = null;
+        _selectedDeliveryFee = null;
+        _selectedDeliveryNeighborhood = null;
         _customerName = loadedName;
         _customerPhone = loadedPhone;
         _profileComplete = profileComplete;
@@ -1055,7 +758,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         }
       });
 
-      if (loadedAddress.isValid && mounted) {
+      if (mounted) {
         _syncDeliveryFeeWithNeighborhood(loadedAddress.neighborhood);
       }
     } catch (error, stackTrace) {
@@ -1128,7 +831,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (!_deliveryFeeSelected) {
-      return 'Escolher bairro e taxa';
+      if (_loadingDeliveryFees) return 'Calculando entrega...';
+      if (_deliveryFeesLoadFailed) return 'Tentar calcular entrega novamente';
+      return 'Bairro fora da área de entrega';
     }
 
     if (!_hasPayment) {
@@ -1287,30 +992,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _openAddressForm() async {
-    if (!_canEditCheckout()) return;
-    final address = await showModalBottomSheet<_AddressData>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return _AddressFormSheet(initialAddress: _addressData);
-      },
-    );
-
-    if (address == null || !mounted) {
-      return;
-    }
-
-    setState(() {
-      _addressData = address;
-      _deliveryAddress = address.fullAddress;
-      _addressFromProfile = false;
-      _pendingPixOrder = null;
-    });
-
-    _syncDeliveryFeeWithNeighborhood(address.neighborhood);
-    _showMessage('Endereço selecionado para este pedido.');
+    await _openCustomerProfile();
   }
 
   Future<void> _openPaymentMethods() async {
@@ -1906,7 +1588,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _buildDeliveryCard(),
                 const SizedBox(height: 25),
                 _buildSectionTitle(
-                  title: 'Bairro e taxa de entrega',
+                  title: 'Taxa de entrega',
                   icon: Icons.delivery_dining_outlined,
                 ),
                 const SizedBox(height: 11),
@@ -2326,107 +2008,43 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _buildDeliveryFeeCard() {
-    if (_loadingDeliveryFees) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _borderColor),
-        ),
-        child: const Row(
-          children: [
-            SizedBox(
-              width: 23,
-              height: 23,
-              child: CircularProgressIndicator(
-                color: _accentColor,
-                strokeWidth: 2.5,
-              ),
-            ),
-            SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                'Carregando taxas por bairro...',
-                style: TextStyle(
-                  color: _mutedColor,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+    final calculating = _loadingProfile || _loadingDeliveryFees;
+    final neighborhood = _addressData?.neighborhood.trim() ?? '';
+    final String message;
+    if (calculating) {
+      message = 'Calculando automaticamente pelo endereço do cadastro...';
+    } else if (_deliveryFeesLoadFailed) {
+      message =
+          'Não foi possível consultar a taxa. Tente novamente antes de confirmar.';
+    } else if (!_hasAddress) {
+      message =
+          'Complete o endereço no seu perfil para calcular a entrega automaticamente.';
+    } else if (!_deliveryFeeSelected) {
+      message =
+          'O restaurante não atende o bairro $neighborhood. '
+          'Confira seu endereço no perfil ou escolha outro restaurante.';
+    } else {
+      message = _effectiveDeliveryFee == 0
+          ? 'Entrega grátis para o endereço cadastrado.'
+          : 'Calculada automaticamente para $neighborhood: '
+                '${_formatPrice(_effectiveDeliveryFee)}.';
     }
-
-    if (_deliveryFees.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: _deliveryFeesLoadFailed
-                ? const Color(0xFFFFC9C4)
-                : _borderColor,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(
-              Icons.info_outline_rounded,
-              color: _accentColor,
-              size: 24,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Taxas por bairro não encontradas',
-                    style: TextStyle(
-                      color: _primaryColor,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.deliveryFee == 0
-                        ? 'O restaurante está usando a taxa padrão gratuita.'
-                        : 'Taxa padrão atual: '
-                              '${_formatPrice(widget.deliveryFee)}.',
-                    style: const TextStyle(
-                      color: _mutedColor,
-                      fontSize: 13,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final selectedFee = _selectedDeliveryFee;
-    final selectedNeighborhood = _selectedDeliveryNeighborhood;
-
-    return _buildActionCard(
-      icon: Icons.delivery_dining_rounded,
-      title: selectedNeighborhood ?? 'Escolher bairro',
-      subtitle: selectedFee == null
-          ? 'Selecione o bairro para calcular a taxa'
-          : selectedFee == 0
-          ? 'Entrega grátis para este bairro'
-          : 'Taxa de entrega: ${_formatPrice(selectedFee)}',
-      completed: selectedFee != null,
-      onTap: _openDeliveryNeighborhoodPicker,
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.delivery_dining_rounded, color: _accentColor),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message)),
+        ],
+      ),
     );
   }
 
@@ -2546,8 +2164,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Widget _buildValuesCard() {
-    final waitingForNeighborhood =
-        _usesNeighborhoodDeliveryFees && !_deliveryFeeSelected;
+    final waitingForNeighborhood = !_deliveryFeeSelected;
     final deliveryFee = _effectiveDeliveryFee;
 
     return Container(
@@ -2568,7 +2185,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _buildPriceRow(
             label: 'Taxa de entrega',
             value: waitingForNeighborhood
-                ? 'Escolha o bairro'
+                ? (_loadingProfile || _loadingDeliveryFees
+                      ? 'Calculando...'
+                      : 'Indisponível')
                 : deliveryFee == 0
                 ? 'Grátis'
                 : _formatPrice(deliveryFee),
@@ -2592,7 +2211,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
           _buildPriceRow(
             label: 'Total',
-            value: _formatPrice(_total),
+            value: _deliveryFeeSelected ? _formatPrice(_total) : 'A calcular',
             highlighted: true,
           ),
         ],
@@ -2755,7 +2374,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                     const Spacer(),
                     Text(
-                      _formatPrice(_total),
+                      _deliveryFeeSelected
+                          ? _formatPrice(_total)
+                          : 'A calcular',
                       style: const TextStyle(
                         color: _primaryColor,
                         fontSize: 21,
@@ -2904,20 +2525,6 @@ class _AddressData {
     required this.complement,
   });
 
-  _AddressData copyWith({
-    String? street,
-    String? number,
-    String? neighborhood,
-    String? complement,
-  }) {
-    return _AddressData(
-      street: street ?? this.street,
-      number: number ?? this.number,
-      neighborhood: neighborhood ?? this.neighborhood,
-      complement: complement ?? this.complement,
-    );
-  }
-
   bool get isValid {
     return street.trim().isNotEmpty &&
         number.trim().isNotEmpty &&
@@ -2934,261 +2541,6 @@ class _AddressData {
     }
 
     return address;
-  }
-}
-
-class _AddressFormSheet extends StatefulWidget {
-  final _AddressData? initialAddress;
-
-  const _AddressFormSheet({this.initialAddress});
-
-  @override
-  State<_AddressFormSheet> createState() {
-    return _AddressFormSheetState();
-  }
-}
-
-class _AddressFormSheetState extends State<_AddressFormSheet> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-
-  late final TextEditingController _streetController;
-
-  late final TextEditingController _numberController;
-
-  late final TextEditingController _neighborhoodController;
-
-  late final TextEditingController _complementController;
-
-  @override
-  void initState() {
-    super.initState();
-
-    final initial = widget.initialAddress;
-
-    _streetController = TextEditingController(text: initial?.street ?? '');
-
-    _numberController = TextEditingController(text: initial?.number ?? '');
-
-    _neighborhoodController = TextEditingController(
-      text: initial?.neighborhood ?? '',
-    );
-
-    _complementController = TextEditingController(
-      text: initial?.complement ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    _streetController.dispose();
-    _numberController.dispose();
-    _neighborhoodController.dispose();
-    _complementController.dispose();
-
-    super.dispose();
-  }
-
-  String? _requiredValidator(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Campo obrigatório';
-    }
-
-    return null;
-  }
-
-  void _saveAddress() {
-    final valid = _formKey.currentState?.validate() ?? false;
-
-    if (!valid) {
-      return;
-    }
-
-    Navigator.pop(
-      context,
-      _AddressData(
-        street: _streetController.text.trim(),
-        number: _numberController.text.trim(),
-        neighborhood: _neighborhoodController.text.trim(),
-        complement: _complementController.text.trim(),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 650),
-        child: Container(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.90,
-          ),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(29)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                14,
-                20,
-                24 + MediaQuery.viewInsetsOf(context).bottom,
-              ),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 45,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD5DADF),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Row(
-                      children: [
-                        Icon(
-                          Icons.location_on_rounded,
-                          color: _accentColor,
-                          size: 27,
-                        ),
-                        SizedBox(width: 10),
-                        Text(
-                          'Endereço de entrega',
-                          style: TextStyle(
-                            color: _primaryColor,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    const Text(
-                      'Confira ou altere o endereço deste pedido.',
-                      style: TextStyle(
-                        color: _mutedColor,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 21),
-                    _buildTextField(
-                      controller: _streetController,
-                      label: 'Rua',
-                      icon: Icons.location_on_outlined,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 13),
-                    _buildTextField(
-                      controller: _numberController,
-                      label: 'Número',
-                      icon: Icons.numbers_rounded,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 13),
-                    _buildTextField(
-                      controller: _neighborhoodController,
-                      label: 'Bairro',
-                      icon: Icons.map_outlined,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 13),
-                    _buildTextField(
-                      controller: _complementController,
-                      label: 'Complemento (opcional)',
-                      icon: Icons.home_outlined,
-                      required: false,
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (value) {
-                        _saveAddress();
-                      },
-                    ),
-                    const SizedBox(height: 21),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 55,
-                      child: FilledButton.icon(
-                        onPressed: _saveAddress,
-                        icon: const Icon(Icons.check_rounded),
-                        label: const Text(
-                          'Usar este endereço',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _primaryColor,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(17),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String label,
-    required IconData icon,
-    TextInputType? keyboardType,
-    TextInputAction? textInputAction,
-    bool required = true,
-    ValueChanged<String>? onSubmitted,
-  }) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: keyboardType,
-      textInputAction: textInputAction,
-      validator: required ? _requiredValidator : null,
-      onFieldSubmitted: onSubmitted,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: _accentColor),
-        filled: true,
-        fillColor: _backgroundColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: _borderColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: _accentColor, width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFB42318)),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFB42318), width: 1.5),
-        ),
-      ),
-    );
   }
 }
 
