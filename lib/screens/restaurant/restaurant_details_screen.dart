@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import '../../models/product.dart';
 import '../../services/neighborhood_delivery_fees.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
+import '../../widgets/restaurant/menu_category_button.dart';
 import '../checkout/checkout_screen.dart';
 import '../product/product_details_screen.dart';
 
@@ -2328,7 +2329,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1280),
         child: SizedBox(
-          height: 72,
+          height: 80 +
+              (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(0, 28),
           child: ListView.separated(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             scrollDirection: Axis.horizontal,
@@ -2343,46 +2345,22 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               final productCount = category == 'Todos'
                   ? products.length
                   : products
-                        .where((product) => product.categoria == category)
+                        .where((product) => product.categoria.trim() == category)
                         .length;
 
-              return ChoiceChip(
-                avatar: Icon(
-                  _categoryIcon(category),
-                  size: 17,
-                  color: selected ? primaryDarkColor : mutedColor,
-                ),
-                label: Text('$category · $productCount'),
+              return MenuCategoryButton(
+                label: category,
+                count: productCount,
+                icon: _categoryIcon(category),
                 selected: selected,
-                showCheckmark: false,
-                selectedColor: accentColor,
-                backgroundColor: surfaceColor,
-                side: BorderSide(color: selected ? accentColor : borderColor),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                labelPadding: const EdgeInsets.only(left: 2, right: 5),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 9,
-                ),
-                onSelected: (value) {
-                  if (!value) {
-                    return;
-                  }
-
+                onTap: () {
+                  if (selected) return;
                   HapticFeedback.selectionClick();
                   _searchFocusNode.unfocus();
-
                   setState(() {
                     _selectedCategory = category;
                   });
                 },
-                labelStyle: TextStyle(
-                  color: selected ? primaryDarkColor : textColor,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w900,
-                ),
               );
             },
           ),
