@@ -22,7 +22,7 @@ String _normalize(String value) => value
 Map<String, double> restaurantDeliveryFees(Map<String, dynamic>? settings) {
   if (settings == null) return <String, double>{};
   final fees = <String, double>{...defaultNeighborhoodDeliveryFees};
-  final raw = settings?['deliveryFees'];
+  final raw = settings['deliveryFees'];
   if (raw is Map) {
     for (final entry in raw.entries) {
       final key = entry.key.toString().trim();
