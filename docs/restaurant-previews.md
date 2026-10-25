@@ -98,3 +98,7 @@ públicos do Hosting continuam bloqueadas pelo proxy HTTP 403 nesta máquina;
 isso não é uma resposta da aplicação e não comprova que o deploy está errado.
 Execute o verificador acima na máquina de publicação. Somente se ele passar
 é possível investigar o cache das redes como causa da prévia antiga.
+
+No hook do Firebase CLI, usamos `flutter build web` sem `--base-href /`: o
+build usa a raiz `/` por padrão, e isso evita que o runner do Windows converta
+o argumento `/` em uma barra invertida. O gerador verifica o base href da saída.
