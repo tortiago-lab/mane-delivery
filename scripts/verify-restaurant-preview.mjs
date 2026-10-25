@@ -1,0 +1,21 @@
+// Run after deploying Hosting. Nonzero exit means the public preview is not verified.
+import assert from 'node:assert/strict';
+import { fetchRestaurants, imageUrl } from './restaurant-previews.mjs';
+const url = new URL(process.argv[2] || 'https://manedeliveryapp.com.br/restaurante/caseirinhos-da-tai');
+const id = decodeURIComponent(url.pathname.split('/')[2] || '');
+const restaurants = await fetchRestaurants(process.env.PREVIEW_FIREBASE_PROJECT || 'pede-ai-floripa');
+const restaurant = restaurants.find(r => r.id === id);
+assert.ok(restaurant, `Restaurant not found in Firestore: ${id}`);
+const response = await fetch(url, {redirect:'manual', signal:AbortSignal.timeout(30000)});
+assert.equal(response.status,200,`Expected HTTP 200 without redirect; got ${response.status}`);
+assert.match(response.headers.get('content-type') || '',/text\/html/);
+const html = await response.text();
+const escaped = value => value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const image = imageUrl(restaurant.data,url.origin);
+assert.notEqual(image,`${url.origin}/favicon.png`,'Restaurant has no valid public HTTPS profile image');
+assert.ok(html.includes(`property="og:image" content="${escaped(image)}"`),'Public HTML is missing the restaurant profile image; check generated files and Hosting deploy');
+const name=restaurant.data.name || restaurant.data.restaurantName || 'Restaurante';
+assert.ok(html.includes(`<title>${escaped(name)} | Mané Delivery</title>`),'Public HTML still has an incorrect title');
+assert.ok(html.includes(`property="og:url" content="${escaped(url.origin+'/restaurante/'+encodeURIComponent(id))}"`),'Canonical share URL differs from tested URL; check PREVIEW_SITE_ORIGIN');
+console.log(`PASS: ${url.href} returns the restaurant title and profile image in its initial HTML.`);
+console.log('If a social preview is still old, request a fresh scrape from that network.');
