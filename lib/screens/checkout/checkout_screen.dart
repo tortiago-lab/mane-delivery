@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/product.dart';
+import '../../services/neighborhood_delivery_fees.dart';
 import '../../services/firebase_order_service.dart';
 import '../orders/order_tracking_screen.dart';
 import '../orders/orders_screen.dart';
@@ -490,19 +491,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return credential.user;
   }
 
-  double? _parseDeliveryFeeValue(dynamic value) {
-    if (value is num) {
-      return value.toDouble();
-    }
-
-    if (value is String) {
-      final normalized = value.trim().replaceAll(',', '.');
-      return double.tryParse(normalized);
-    }
-
-    return null;
-  }
-
   String _normalizeNeighborhood(String value) {
     var normalized = value.trim().toLowerCase();
 
@@ -653,21 +641,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Map<String, double> _extractDeliveryFees(Map<String, dynamic>? data) {
-    final loadedFees = <String, double>{};
-    final rawDeliveryFees = data?['deliveryFees'];
-
-    if (rawDeliveryFees is Map) {
-      for (final entry in rawDeliveryFees.entries) {
-        final key = entry.key.toString().trim();
-        final fee = _parseDeliveryFeeValue(entry.value);
-
-        if (key.isNotEmpty && fee != null && fee >= 0) {
-          loadedFees[key] = fee;
-        }
-      }
-    }
-
-    return loadedFees;
+    return restaurantDeliveryFees(data);
   }
 
   bool _restaurantDocumentMatchesCheckout(

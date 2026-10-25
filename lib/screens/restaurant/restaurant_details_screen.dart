@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/product.dart';
+import '../../services/neighborhood_delivery_fees.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../checkout/checkout_screen.dart';
 import '../product/product_details_screen.dart';
@@ -207,24 +208,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     return value is num ? value.toDouble() : fallback;
   }
 
-  Map<String, double> _deliveryFeesFromSettings(
-    Map<String, dynamic>? settings,
-  ) {
-    final raw = settings?['deliveryFees'];
-
-    if (raw is! Map) {
-      return <String, double>{};
-    }
-
-    final result = <String, double>{};
-
-    raw.forEach((key, value) {
-      if (value is num) {
-        result[key.toString()] = value.toDouble();
-      }
-    });
-
-    return result;
+  Map<String, double> _deliveryFeesFromSettings(Map<String, dynamic>? settings) {
+    return restaurantDeliveryFees(settings);
   }
 
   String _normalizeNeighborhood(String value) {
