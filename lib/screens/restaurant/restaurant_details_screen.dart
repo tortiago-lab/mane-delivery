@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/product.dart';
+import '../../services/delivery_fee_resolver.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../checkout/checkout_screen.dart';
 import '../product/product_details_screen.dart';
@@ -227,20 +228,6 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     return result;
   }
 
-  String _normalizeNeighborhood(String value) {
-    return value
-        .trim()
-        .toLowerCase()
-        .replaceAll(RegExp(r'[áàâãä]'), 'a')
-        .replaceAll(RegExp(r'[éèêë]'), 'e')
-        .replaceAll(RegExp(r'[íìîï]'), 'i')
-        .replaceAll(RegExp(r'[óòôõö]'), 'o')
-        .replaceAll(RegExp(r'[úùûü]'), 'u')
-        .replaceAll('ç', 'c')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
-  }
-
   String _neighborhoodLabel(String key) {
     final words = key
         .replaceAll('_', '-')
@@ -261,73 +248,59 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     required Map<String, double> deliveryFees,
     required double fallbackFee,
   }) async {
-    // Restaurantes antigos continuam usando a taxa fixa normalmente.
     if (deliveryFees.isEmpty) {
-      return _CartDeliveryFeeInfo(
-        fee: fallbackFee,
-        neighborhood: null,
-        resolved: true,
-      );
+      return _CartDeliveryFeeInfo(fee: fallbackFee, neighborhood: null);
     }
 
+    const missingAddress = _CartDeliveryFeeInfo(
+      fee: null,
+      neighborhood: null,
+      notice:
+          'Complete o endereço no seu perfil. A taxa será calculada '
+          'automaticamente pelo bairro cadastrado.',
+    );
     final user = FirebaseAuth.instance.currentUser;
-
-    if (user == null) {
-      return const _CartDeliveryFeeInfo(
-        fee: null,
-        neighborhood: null,
-        resolved: false,
-      );
-    }
+    if (user == null) return missingAddress;
 
     try {
       final profile = await FirebaseFirestore.instance
           .collection('customer_profiles')
           .doc(user.uid)
-          .get();
-
-      final data = profile.data();
-      final addressValue = data?['address'];
-
-      if (addressValue is! Map) {
-        return const _CartDeliveryFeeInfo(
-          fee: null,
-          neighborhood: null,
-          resolved: false,
-        );
-      }
-
-      final address = Map<String, dynamic>.from(addressValue);
+          .get()
+          .timeout(const Duration(seconds: 12));
+      final address = profile.data()?['address'];
+      if (address is! Map) return missingAddress;
       final neighborhood = address['neighborhood']?.toString().trim() ?? '';
+      if (neighborhood.isEmpty) return missingAddress;
 
-      if (neighborhood.isEmpty) {
-        return const _CartDeliveryFeeInfo(
-          fee: null,
-          neighborhood: null,
-          resolved: false,
+      final key = DeliveryFeeResolver.findNeighborhoodKey(
+        deliveryFees,
+        neighborhood,
+      );
+      if (key != null) {
+        return _CartDeliveryFeeInfo(
+          fee: deliveryFees[key],
+          neighborhood: _neighborhoodLabel(key),
         );
       }
-
-      final normalizedNeighborhood = _normalizeNeighborhood(neighborhood);
-
-      for (final entry in deliveryFees.entries) {
-        if (_normalizeNeighborhood(entry.key) == normalizedNeighborhood) {
-          return _CartDeliveryFeeInfo(
-            fee: entry.value,
-            neighborhood: _neighborhoodLabel(entry.key),
-            resolved: true,
-          );
-        }
-      }
+      return _CartDeliveryFeeInfo(
+        fee: null,
+        neighborhood: neighborhood,
+        outsideArea: true,
+        notice:
+            'Este restaurante não atende o bairro do seu cadastro. '
+            'Confira seu endereço no perfil ou escolha outro restaurante.',
+      );
     } catch (error) {
       debugPrint('Erro ao calcular taxa no carrinho: $error');
+      return const _CartDeliveryFeeInfo(
+        fee: null,
+        neighborhood: null,
+        notice:
+            'Não foi possível consultar seu endereço para calcular a entrega. '
+            'Tente novamente. A taxa é automática pelo cadastro.',
+      );
     }
-
-    return const _CartDeliveryFeeInfo(
-      fee: null,
-      neighborhood: null,
-      resolved: false,
-    );
   }
 
   int _numericProductId(String value) {
@@ -1107,7 +1080,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                               const SizedBox(width: 10),
                               Text(
                                 deliveryInfo.fee == null
-                                    ? 'Definida no checkout'
+                                    ? (deliveryInfo.outsideArea
+                                          ? 'Não atendido'
+                                          : 'A calcular')
                                     : deliveryInfo.fee == 0
                                     ? 'Grátis'
                                     : _formatPrice(deliveryInfo.fee!),
@@ -1121,6 +1096,16 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                               ),
                             ],
                           ),
+                          if (deliveryInfo.notice != null) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              deliveryInfo.notice!,
+                              style: const TextStyle(
+                                color: mutedColor,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
                           if (deliveryInfo.fee != null) ...[
                             const Padding(
                               padding: EdgeInsets.symmetric(vertical: 12),
@@ -1715,7 +1700,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                         },
                         itemBuilder: (context, index) {
                           return _RestaurantCarouselPhoto(
-                            imageUrl: index < images.length ? images[index] : '',
+                            imageUrl: index < images.length
+                                ? images[index]
+                                : '',
                             index: index,
                             restaurantName: restaurantName,
                             compact: compact,
@@ -1962,8 +1949,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     final timeLabel = rawTime.isEmpty
         ? 'A consultar'
         : RegExp(r'^\d+(?:\s*[-–]\s*\d+)?$').hasMatch(rawTime)
-            ? '$rawTime min'
-            : rawTime;
+        ? '$rawTime min'
+        : rawTime;
     final statusColor = isOpen
         ? const Color(0xFF00875A)
         : const Color(0xFFB42318);
@@ -1987,13 +1974,17 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               ),
               if (category.trim().isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(category, style: const TextStyle(
-                  color: mutedColor, fontSize: 14,
-                )),
+                Text(
+                  category,
+                  style: const TextStyle(color: mutedColor, fontSize: 14),
+                ),
               ],
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: statusColor.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(24),
@@ -2003,21 +1994,37 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   children: [
                     Icon(Icons.circle, color: statusColor, size: 8),
                     const SizedBox(width: 7),
-                    Text(isOpen ? 'Aberto agora' : 'Fechado no momento',
-                      style: TextStyle(color: statusColor,
-                        fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text(
+                      isOpen ? 'Aberto agora' : 'Fechado no momento',
+                      style: TextStyle(
+                        color: statusColor,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
               if (widget.rating > 0) ...[
                 const SizedBox(height: 12),
-                Row(children: [
-                  const Icon(Icons.star_rounded, color: accentColor, size: 23),
-                  const SizedBox(width: 5),
-                  Text(widget.rating.toStringAsFixed(1).replaceAll('.', ','),
-                    style: const TextStyle(color: textColor,
-                      fontWeight: FontWeight.w700, fontSize: 14)),
-                ]),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.star_rounded,
+                      color: accentColor,
+                      size: 23,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      widget.rating.toStringAsFixed(1).replaceAll('.', ','),
+                      style: const TextStyle(
+                        color: textColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
               ],
               const SizedBox(height: 16),
               Container(
@@ -2031,20 +2038,45 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: _buildRestaurantMetric(
-                        Icons.schedule_rounded, timeLabel, 'Entrega estimada')),
-                      const VerticalDivider(width: 1, thickness: 1,
-                        indent: 10, endIndent: 10, color: borderColor),
-                      Expanded(child: _buildRestaurantMetric(
-                        Icons.delivery_dining_rounded,
-                        deliveryFee > 0 ? _formatPrice(deliveryFee) : 'Grátis',
-                        'Taxa de entrega')),
-                      const VerticalDivider(width: 1, thickness: 1,
-                        indent: 10, endIndent: 10, color: borderColor),
-                      Expanded(child: _buildRestaurantMetric(
-                        Icons.shopping_bag_outlined,
-                        minimumOrder > 0 ? _formatPrice(minimumOrder) : 'Sem mínimo',
-                        'Pedido mínimo')),
+                      Expanded(
+                        child: _buildRestaurantMetric(
+                          Icons.schedule_rounded,
+                          timeLabel,
+                          'Entrega estimada',
+                        ),
+                      ),
+                      const VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        indent: 10,
+                        endIndent: 10,
+                        color: borderColor,
+                      ),
+                      Expanded(
+                        child: _buildRestaurantMetric(
+                          Icons.delivery_dining_rounded,
+                          deliveryFee > 0
+                              ? _formatPrice(deliveryFee)
+                              : 'Grátis',
+                          'Taxa de entrega',
+                        ),
+                      ),
+                      const VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        indent: 10,
+                        endIndent: 10,
+                        color: borderColor,
+                      ),
+                      Expanded(
+                        child: _buildRestaurantMetric(
+                          Icons.shopping_bag_outlined,
+                          minimumOrder > 0
+                              ? _formatPrice(minimumOrder)
+                              : 'Sem mínimo',
+                          'Pedido mínimo',
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -2064,15 +2096,19 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                       isOpen: isOpen,
                       settings: settings,
                     ),
-                    style: TextButton.styleFrom(foregroundColor: textColor,
-                      minimumSize: const Size(0, 48)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: textColor,
+                      minimumSize: const Size(0, 48),
+                    ),
                     icon: const Icon(Icons.info_outline_rounded, size: 21),
                     label: const Text('Informações'),
                   ),
                   TextButton.icon(
                     onPressed: () => _shareRestaurant(restaurantName),
-                    style: TextButton.styleFrom(foregroundColor: textColor,
-                      minimumSize: const Size(0, 48)),
+                    style: TextButton.styleFrom(
+                      foregroundColor: textColor,
+                      minimumSize: const Size(0, 48),
+                    ),
                     icon: const Icon(Icons.share_outlined, size: 21),
                     label: const Text('Compartilhar'),
                   ),
@@ -2148,32 +2184,48 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       showDragHandle: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (sheetContext) {
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8),
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.8,
+            ),
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(restaurantName, style: const TextStyle(
-                    fontSize: 23, fontWeight: FontWeight.w800, color: textColor)),
+                  Text(
+                    restaurantName,
+                    style: const TextStyle(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                    ),
+                  ),
                   if (category.trim().isNotEmpty) ...[
                     const SizedBox(height: 6),
                     Text(category, style: const TextStyle(color: mutedColor)),
                   ],
                   const SizedBox(height: 18),
-                  _restaurantInformationLine('Funcionamento',
-                    isOpen ? 'Aberto agora' : 'Fechado no momento'),
+                  _restaurantInformationLine(
+                    'Funcionamento',
+                    isOpen ? 'Aberto agora' : 'Fechado no momento',
+                  ),
                   _restaurantInformationLine('Entrega estimada', timeLabel),
-                  _restaurantInformationLine('Taxa de entrega',
-                    deliveryFee > 0 ? _formatPrice(deliveryFee) : 'Grátis'),
-                  _restaurantInformationLine('Pedido mínimo',
-                    minimumOrder > 0 ? _formatPrice(minimumOrder) : 'Sem mínimo'),
+                  _restaurantInformationLine(
+                    'Taxa de entrega',
+                    deliveryFee > 0 ? _formatPrice(deliveryFee) : 'Grátis',
+                  ),
+                  _restaurantInformationLine(
+                    'Pedido mínimo',
+                    minimumOrder > 0
+                        ? _formatPrice(minimumOrder)
+                        : 'Sem mínimo',
+                  ),
                   const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerRight,
@@ -2200,8 +2252,14 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         children: [
           Text(label, style: const TextStyle(color: mutedColor, fontSize: 12)),
           const SizedBox(height: 3),
-          Text(value, style: const TextStyle(
-            color: textColor, fontWeight: FontWeight.w600, fontSize: 15)),
+          Text(
+            value,
+            style: const TextStyle(
+              color: textColor,
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+            ),
+          ),
         ],
       ),
     );
@@ -3204,11 +3262,13 @@ class _FlyingProductOverlayState extends State<_FlyingProductOverlay>
 class _CartDeliveryFeeInfo {
   final double? fee;
   final String? neighborhood;
-  final bool resolved;
+  final bool outsideArea;
+  final String? notice;
 
   const _CartDeliveryFeeInfo({
     required this.fee,
     required this.neighborhood,
-    required this.resolved,
+    this.outsideArea = false,
+    this.notice,
   });
 }
