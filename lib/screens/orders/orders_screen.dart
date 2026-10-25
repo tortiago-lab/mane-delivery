@@ -221,7 +221,10 @@ class OrderStore {
       status: OrderStatus.normalize(order.status),
     );
 
-    orders.value = [normalizedOrder, ...orders.value];
+    orders.value = [
+      normalizedOrder,
+      ...orders.value.where((existing) => existing.id != normalizedOrder.id),
+    ];
 
     await _saveOrders();
   }

@@ -168,7 +168,7 @@ class FirebaseOrderService {
       providedDescription: deliveryDescription,
     );
 
-    await _ordersCollection.doc(documentId).set({
+    final orderData = <String, dynamic>{
       'orderId': orderId,
       'customerId': user.uid,
       'customerName': customerName,
@@ -192,7 +192,30 @@ class FirebaseOrderService {
       'createdAtClient': Timestamp.fromDate(createdAt),
       'updatedAt': FieldValue.serverTimestamp(),
       'source': 'customer_app',
-    });
+    };
+
+    try {
+      await _ordersCollection.doc(documentId).set(orderData);
+    } on FirebaseException catch (error) {
+      // A retry can be denied because the first creation already succeeded.
+      // Reuse that order, including any status advanced by the restaurant.
+      if (error.code == 'permission-denied') {
+        try {
+          final existing = await _ordersCollection.doc(documentId).get();
+          final data = existing.data();
+          if (existing.exists &&
+              data?['customerId'] == user.uid &&
+              data?['orderId'] == orderId &&
+              data?['restaurantId'] == resolvedRestaurantId &&
+              data?['paymentMethod'] == paymentMethod) {
+            return;
+          }
+        } catch (_) {
+          // Preserve the original error if recovery cannot be verified.
+        }
+      }
+      rethrow;
+    }
   }
 
   static Future<void> createReportedPixOrder({
@@ -280,14 +303,14 @@ class FirebaseOrderService {
               existingData?['customerId']?.toString() == user.uid;
           final samePayment =
               existingData?['paymentMethod']?.toString().toLowerCase() == 'pix';
-          final alreadyReported =
-              existingData?['status']?.toString() ==
-              'Aguardando confirmação do Pix';
+          final sameOrder =
+              existingData?['orderId'] == orderId &&
+              existingData?['restaurantId'] == resolvedRestaurantId;
 
           if (existingDocument.exists &&
               sameCustomer &&
               samePayment &&
-              alreadyReported) {
+              sameOrder) {
             return;
           }
         } catch (_) {

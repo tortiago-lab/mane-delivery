@@ -936,13 +936,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       ),
     );
 
-    if (!mounted || result != CheckoutResult.canceled) {
+    if (!mounted || result == null) {
       return;
     }
 
     setState(() {
       _cartItems.clear();
     });
+
+    if (result == CheckoutResult.submitted) return;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()

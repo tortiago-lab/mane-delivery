@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../widgets/order_received_card.dart';
 
 import '../../services/firebase_order_service.dart';
 import 'order_chat_screen.dart';
@@ -11,6 +14,10 @@ class OrderTrackingScreen extends StatelessWidget {
   final String paymentMethod;
   final String deliveryAddress;
   final String initialStatus;
+  final String restaurantId;
+  final String? restaurantWhatsapp;
+  final String? whatsappMessage;
+  final bool showReceipt;
 
   final Future<String?> Function()? onAdvanceStatus;
 
@@ -23,6 +30,10 @@ class OrderTrackingScreen extends StatelessWidget {
     required this.deliveryAddress,
     required this.initialStatus,
     this.onAdvanceStatus,
+    this.restaurantId = '',
+    this.restaurantWhatsapp,
+    this.whatsappMessage,
+    this.showReceipt = false,
   });
 
   // Identidade visual oficial do Mané Delivery.
@@ -230,6 +241,70 @@ class OrderTrackingScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _contactRestaurant(
+    BuildContext context,
+    Map<String, dynamic>? orderData,
+  ) async {
+    try {
+      var phone = restaurantWhatsapp ?? '';
+      if (phone.trim().isEmpty) {
+        final id = orderData?['restaurantId']?.toString() ?? restaurantId;
+        if (id.isNotEmpty) {
+          final document = await FirebaseFirestore.instance
+              .collection('restaurantes')
+              .doc(id)
+              .get()
+              .timeout(const Duration(seconds: 12));
+          final data = document.data();
+          for (final key in const [
+            'whatsapp',
+            'whatsappNumber',
+            'phone',
+            'phoneNumber',
+            'telefone',
+            'celular',
+          ]) {
+            final candidate = data?[key]?.toString() ?? '';
+            if (candidate.replaceAll(RegExp(r'\D'), '').length >= 10) {
+              phone = candidate;
+              break;
+            }
+          }
+        }
+      }
+      var digits = phone
+          .replaceAll(RegExp(r'\D'), '')
+          .replaceFirst(RegExp(r'^0+'), '');
+      if (digits.length == 10 || digits.length == 11) {
+        digits = '55$digits';
+      }
+      if (digits.length < 12 || digits.length > 13) {
+        throw StateError('WhatsApp indisponível');
+      }
+      final uri = Uri.https('wa.me', '/$digits', {
+        'text':
+            whatsappMessage ??
+            'Olá! Gostaria de falar sobre o pedido $orderId no $restaurantName.',
+      });
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
+      if (!opened) throw StateError('Não foi possível abrir o WhatsApp');
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não foi possível abrir o WhatsApp. Seu pedido continua salvo. '
+            'Você também pode usar o chat do pedido.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -283,6 +358,13 @@ class OrderTrackingScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(17, 18, 17, 35),
             child: Column(
               children: [
+                if (showReceipt && !canceled) ...[
+                  OrderReceivedCard(
+                    orderId: orderId,
+                    awaitingPixConfirmation: _isPix && currentStatus == 1,
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 _buildStatusHeader(currentStatus, canceled, firebaseStatus),
                 const SizedBox(height: 18),
                 if (canceled)
@@ -291,6 +373,12 @@ class OrderTrackingScreen extends StatelessWidget {
                   _buildTimeline(currentStatus),
                 const SizedBox(height: 18),
                 _buildChatCard(firebaseStatus),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => _contactRestaurant(context, data),
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  label: const Text('Falar pelo WhatsApp (opcional)'),
+                ),
                 const SizedBox(height: 18),
                 _buildOrderInformation(),
                 const SizedBox(height: 18),

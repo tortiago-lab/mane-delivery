@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/product.dart';
 import '../../services/firebase_order_service.dart';
@@ -20,7 +19,7 @@ const Color _mutedColor = Color(0xFF74777C);
 const Color _borderColor = Color(0xFFE8E8E8);
 const Color _successColor = Color(0xFF218C4A);
 
-enum CheckoutResult { canceled }
+enum CheckoutResult { canceled, submitted }
 
 class CheckoutScreen extends StatefulWidget {
   final String restaurantId;
@@ -77,6 +76,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _pixFlowActive = false;
 
   OrderRecord? _registeredOrder;
+  OrderRecord? _pendingDeliveryOrder;
+  Future<OrderRecord>? _orderSubmission;
+  Future<void> Function()? _persistDeliveryOrder;
   OrderRecord? _pendingPixOrder;
 
   @override
@@ -156,7 +158,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return value;
   }
 
-
   String _onlyDigits(String value) {
     return value.replaceAll(RegExp(r'\D'), '');
   }
@@ -184,32 +185,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     return null;
-  }
-
-  String? _normalizeWhatsappForBrazil(String? value) {
-    if (value == null) {
-      return null;
-    }
-
-    var digits = _onlyDigits(value);
-
-    if (digits.isEmpty) {
-      return null;
-    }
-
-    // Remove zeros usados como prefixo de discagem.
-    digits = digits.replaceFirst(RegExp(r'^0+'), '');
-
-    if ((digits.length == 10 || digits.length == 11) &&
-        !digits.startsWith('55')) {
-      digits = '55$digits';
-    }
-
-    if (digits.length < 12 || digits.length > 13) {
-      return null;
-    }
-
-    return digits;
   }
 
   String? _fallbackRestaurantWhatsapp() {
@@ -323,9 +298,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   List<String> _legacyExtras(ItemCarrinho item) {
-    return item.adicionaisSelecionados.where((addition) {
-      return addition.nome.indexOf(': ') <= 0;
-    }).map((addition) => addition.nome).toList();
+    return item.adicionaisSelecionados
+        .where((addition) {
+          return addition.nome.indexOf(': ') <= 0;
+        })
+        .map((addition) => addition.nome)
+        .toList();
   }
 
   String _buildWhatsAppMessage(OrderRecord order) {
@@ -404,59 +382,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return buffer.toString().trim();
   }
 
-  Future<bool> _openRestaurantWhatsApp(OrderRecord order) async {
-    var whatsapp = _normalizeWhatsappForBrazil(_restaurantWhatsapp);
-
-    if (whatsapp == null) {
-      final loadedWhatsapp = await _findRestaurantWhatsapp();
-      _restaurantWhatsapp = loadedWhatsapp;
-      whatsapp = _normalizeWhatsappForBrazil(loadedWhatsapp);
-    }
-
-    if (whatsapp == null) {
-      _showMessage(
-        'O restaurante ainda não cadastrou um WhatsApp válido.',
-        error: true,
-      );
-      return false;
-    }
-
-    final uri = Uri.https(
-      'wa.me',
-      '/$whatsapp',
-      <String, String>{'text': _buildWhatsAppMessage(order)},
-    );
-
-    try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-        webOnlyWindowName: '_blank',
-      );
-
-      if (!opened) {
-        _showMessage(
-          'Não foi possível abrir o WhatsApp do restaurante.',
-          error: true,
-        );
-      }
-
-      return opened;
-    } catch (error, stackTrace) {
-      debugPrint('Erro ao abrir WhatsApp: $error');
-      debugPrintStack(stackTrace: stackTrace);
-      _showMessage(
-        'Não foi possível abrir o WhatsApp do restaurante.',
-        error: true,
-      );
-      return false;
-    }
-  }
-
   void _openOrderTracking(OrderRecord order) {
-    Navigator.pushReplacement(
+    Navigator.pushReplacement<void, CheckoutResult>(
       context,
-      MaterialPageRoute(
+      MaterialPageRoute<void>(
         builder: (context) {
           return OrderTrackingScreen(
             orderId: order.id,
@@ -465,14 +394,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             paymentMethod: order.paymentMethod,
             deliveryAddress: order.deliveryAddress,
             initialStatus: order.status,
-            onAdvanceStatus: order.paymentMethod == 'Pix'
-                ? null
-                : () {
-                    return OrderStore.advanceOrderStatus(order.id);
-                  },
+            showReceipt: true,
+            restaurantId: widget.restaurantId,
+            restaurantWhatsapp:
+                _restaurantWhatsapp ?? _fallbackRestaurantWhatsapp(),
+            whatsappMessage: _buildWhatsAppMessage(order),
           );
         },
       ),
+      result: CheckoutResult.submitted,
     );
   }
 
@@ -618,6 +548,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _selectDeliveryFeeKey(String key) {
+    if (!_canEditCheckout()) return;
     if (!mounted) {
       return;
     }
@@ -823,10 +754,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (_loadingDeliveryFees) {
-      _showMessage(
-        'Aguarde o carregamento das taxas de entrega.',
-        error: true,
-      );
+      _showMessage('Aguarde o carregamento das taxas de entrega.', error: true);
       return;
     }
 
@@ -860,9 +788,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(29),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(29)),
               ),
               child: SafeArea(
                 top: false,
@@ -923,8 +849,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         shrinkWrap: true,
                         padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
                         itemCount: entries.length,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: 9),
+                        separatorBuilder: (_, __) => const SizedBox(height: 9),
                         itemBuilder: (context, index) {
                           final entry = entries[index];
                           final selected = entry.key == _selectedDeliveryFeeKey;
@@ -1029,10 +954,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<bool> _ensureDeliveryFeeSelected() async {
     if (_loadingDeliveryFees) {
-      _showMessage(
-        'Aguarde o carregamento das taxas de entrega.',
-        error: true,
-      );
+      _showMessage('Aguarde o carregamento das taxas de entrega.', error: true);
       return false;
     }
 
@@ -1149,6 +1071,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _openCustomerProfile() async {
+    if (!_canEditCheckout()) return;
     if (_loadingProfile || _confirmingOrder || _pixFlowActive) {
       return;
     }
@@ -1181,7 +1104,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
+  bool _canEditCheckout() {
+    if (_pendingDeliveryOrder == null) return true;
+    _showMessage(
+      'Este pedido já começou a ser enviado. Toque em Verificar envio '
+      'para consultar a mesma tentativa, sem criar outro pedido.',
+    );
+    return false;
+  }
+
   String get _primaryCheckoutActionLabel {
+    if (_pendingDeliveryOrder != null) return 'Verificar envio do pedido';
     if (_loadingProfile) {
       return 'Carregando seus dados...';
     }
@@ -1206,7 +1139,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return 'Ir para pagamento Pix';
     }
 
-    return 'Confirmar e enviar no WhatsApp';
+    return 'Confirmar pedido';
   }
 
   IconData get _primaryCheckoutActionIcon {
@@ -1235,6 +1168,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _handlePrimaryCheckoutAction() async {
     if (_confirmingOrder || _pixFlowActive || _loadingProfile) {
+      return;
+    }
+
+    if (_pendingDeliveryOrder != null) {
+      await _confirmOrder();
       return;
     }
 
@@ -1349,6 +1287,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _openAddressForm() async {
+    if (!_canEditCheckout()) return;
     final address = await showModalBottomSheet<_AddressData>(
       context: context,
       isScrollControlled: true,
@@ -1375,6 +1314,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _openPaymentMethods() async {
+    if (!_canEditCheckout()) return;
     if (_confirmingOrder || _pixFlowActive) {
       return;
     }
@@ -1416,6 +1356,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _applyCoupon() {
+    if (!_canEditCheckout()) return;
     final coupon = _couponController.text.trim().toUpperCase();
 
     if (coupon == 'FLORIPA10') {
@@ -1456,8 +1397,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     final now = DateTime.now();
-    final milliseconds = now.millisecondsSinceEpoch.toString();
-    final orderNumber = '#${milliseconds.substring(milliseconds.length - 10)}';
+    final orderNumber =
+        '#${FirebaseFirestore.instance.collection('pedidos').doc().id}';
 
     final order = OrderRecord(
       id: orderNumber,
@@ -1474,17 +1415,29 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<OrderRecord> _registerOrder() async {
+    // Keep awaiting the same write after a timeout; do not start a second order.
+    final submission = _orderSubmission ??= _saveDeliveryOrder();
+    try {
+      return await submission.timeout(const Duration(seconds: 20));
+    } on TimeoutException {
+      rethrow;
+    } catch (_) {
+      _orderSubmission = null;
+      rethrow;
+    }
+  }
+
+  Future<OrderRecord> _saveDeliveryOrder() async {
     if (_registeredOrder != null) {
       return _registeredOrder!;
     }
 
     final now = DateTime.now();
 
-    final milliseconds = now.millisecondsSinceEpoch.toString();
+    final orderNumber =
+        '#${FirebaseFirestore.instance.collection('pedidos').doc().id}';
 
-    final orderNumber = '#${milliseconds.substring(milliseconds.length - 6)}';
-
-    final order = OrderRecord(
+    final order = _pendingDeliveryOrder ??= OrderRecord(
       id: orderNumber,
       restaurantName: widget.restaurantName,
       total: _total,
@@ -1496,25 +1449,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           : OrderStatus.awaitingConfirmation,
     );
 
-    await FirebaseOrderService.createOrder(
+    // Capture the request once so retries cannot mix an old total with
+    // newly edited delivery or discount fields.
+    final deliveryFee = _effectiveDeliveryFee;
+    final discount = _discount;
+    final description = _deliveryDescriptionController.text.trim();
+    _persistDeliveryOrder ??= () => FirebaseOrderService.createOrder(
       orderId: order.id,
       restaurantId: widget.restaurantId,
       restaurantName: order.restaurantName,
       items: widget.items,
       itemCount: widget.itemCount,
       subtotal: widget.subtotal,
-      deliveryFee: _effectiveDeliveryFee,
-      discount: _discount,
+      deliveryFee: deliveryFee,
+      discount: discount,
       total: order.total,
       paymentMethod: order.paymentMethod,
       deliveryAddress: order.deliveryAddress,
-      deliveryDescription: _deliveryDescriptionController.text.trim(),
+      deliveryDescription: description,
       createdAt: order.createdAt,
-    ).timeout(const Duration(seconds: 20));
+    );
+    await _persistDeliveryOrder!();
 
-    await OrderStore.addOrder(order);
-
+    // Firebase is authoritative. Local history must not block completion.
     _registeredOrder = order;
+    try {
+      await OrderStore.addOrder(order);
+    } catch (error, stackTrace) {
+      debugPrint('Erro ao salvar histórico local: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
 
     return order;
   }
@@ -1559,38 +1523,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    if (_loadingProfile) {
-      _showMessage('Aguarde o carregamento do perfil.', error: true);
-      return;
-    }
+    if (_pendingDeliveryOrder == null) {
+      if (_loadingProfile) {
+        _showMessage('Aguarde o carregamento do perfil.', error: true);
+        return;
+      }
 
-    final profileReady = await _requireCompleteProfile();
+      final profileReady = await _requireCompleteProfile();
 
-    if (!profileReady || !mounted) {
-      return;
-    }
+      if (!profileReady || !mounted) {
+        return;
+      }
 
-    if (!_hasAddress) {
-      _showMessage('Adicione o endereço de entrega.', error: true);
-      await _openAddressForm();
-      return;
-    }
+      if (!_hasAddress) {
+        _showMessage('Adicione o endereço de entrega.', error: true);
+        await _openAddressForm();
+        return;
+      }
 
-    final deliveryFeeReady = await _ensureDeliveryFeeSelected();
+      final deliveryFeeReady = await _ensureDeliveryFeeSelected();
 
-    if (!deliveryFeeReady || !mounted) {
-      return;
-    }
+      if (!deliveryFeeReady || !mounted) {
+        return;
+      }
 
-    if (!_hasPayment) {
-      _showMessage('Escolha uma forma de pagamento.', error: true);
-      await _openPaymentMethods();
-      return;
-    }
+      if (!_hasPayment) {
+        _showMessage('Escolha uma forma de pagamento.', error: true);
+        await _openPaymentMethods();
+        return;
+      }
 
-    if (_paymentMethod == 'Pix') {
-      await _startPixFlow();
-      return;
+      if (_paymentMethod == 'Pix') {
+        await _startPixFlow();
+        return;
+      }
     }
 
     setState(() {
@@ -1667,12 +1633,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    final whatsappOpened = await _openRestaurantWhatsApp(registeredOrder);
-
-    if (!mounted || !whatsappOpened) {
-      return;
-    }
-
     _openOrderTracking(registeredOrder);
   }
 
@@ -1740,12 +1700,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (!mounted) return;
 
-    final whatsappOpened = await _openRestaurantWhatsApp(confirmedOrder);
-
-    if (!mounted || !whatsappOpened) {
-      return;
-    }
-
     _openOrderTracking(confirmedOrder);
   }
 
@@ -1758,6 +1712,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _cancelOrder() async {
+    if (!_canEditCheckout()) return;
     if (_confirmingOrder) {
       return;
     }
@@ -2296,9 +2251,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return _buildActionCard(
       icon: Icons.person_outline_rounded,
-      title: _profileComplete && name.isNotEmpty
-          ? name
-          : 'Informe seus dados',
+      title: _profileComplete && name.isNotEmpty ? name : 'Informe seus dados',
       subtitle: _profileComplete
           ? '${_formatPhone(phone)} • Toque para revisar'
           : 'Nome e WhatsApp para identificar e enviar o pedido',
@@ -2446,7 +2399,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     widget.deliveryFee == 0
                         ? 'O restaurante está usando a taxa padrão gratuita.'
                         : 'Taxa padrão atual: '
-                            '${_formatPrice(widget.deliveryFee)}.',
+                              '${_formatPrice(widget.deliveryFee)}.',
                     style: const TextStyle(
                       color: _mutedColor,
                       fontSize: 13,
@@ -2897,10 +2850,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 7),
-                                    Icon(
-                                      _primaryCheckoutActionIcon,
-                                      size: 21,
-                                    ),
+                                    Icon(_primaryCheckoutActionIcon, size: 21),
                                   ],
                                 ),
                         ),
