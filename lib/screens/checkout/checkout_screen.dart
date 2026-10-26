@@ -1588,13 +1588,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _buildDeliveryCard(),
                 const SizedBox(height: 25),
                 _buildSectionTitle(
-                  title: 'Taxa de entrega',
-                  icon: Icons.delivery_dining_outlined,
-                ),
-                const SizedBox(height: 11),
-                _buildDeliveryFeeCard(),
-                const SizedBox(height: 25),
-                _buildSectionTitle(
                   title: 'Descrição da entrega',
                   icon: Icons.delivery_dining_outlined,
                 ),
@@ -2004,47 +1997,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ],
       ],
-    );
-  }
-
-  Widget _buildDeliveryFeeCard() {
-    final calculating = _loadingProfile || _loadingDeliveryFees;
-    final neighborhood = _addressData?.neighborhood.trim() ?? '';
-    final String message;
-    if (calculating) {
-      message = 'Calculando automaticamente pelo endereço do cadastro...';
-    } else if (_deliveryFeesLoadFailed) {
-      message =
-          'Não foi possível consultar a taxa. Tente novamente antes de confirmar.';
-    } else if (!_hasAddress) {
-      message =
-          'Complete o endereço no seu perfil para calcular a entrega automaticamente.';
-    } else if (!_deliveryFeeSelected) {
-      message =
-          'O restaurante não atende o bairro $neighborhood. '
-          'Confira seu endereço no perfil ou escolha outro restaurante.';
-    } else {
-      message = _effectiveDeliveryFee == 0
-          ? 'Entrega grátis para o endereço cadastrado.'
-          : 'Calculada automaticamente para $neighborhood: '
-                '${_formatPrice(_effectiveDeliveryFee)}.';
-    }
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.delivery_dining_rounded, color: _accentColor),
-          const SizedBox(width: 12),
-          Expanded(child: Text(message)),
-        ],
-      ),
     );
   }
 
