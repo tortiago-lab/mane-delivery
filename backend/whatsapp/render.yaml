@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: mane-delivery-whatsapp
+    runtime: node
+    rootDir: backend/whatsapp
+    buildCommand: npm ci && npm test
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: NODE_VERSION
+        value: 24.19.0
+      - key: META_VERIFY_TOKEN
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
