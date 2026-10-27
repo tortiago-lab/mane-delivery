@@ -9,7 +9,11 @@ import 'package:http/http.dart' as http;
 class RestaurantPushDispatcher {
   RestaurantPushDispatcher._();
 
-  static const _endpoint = String.fromEnvironment('RESTAURANT_PUSH_ENDPOINT');
+  static const _endpoint = String.fromEnvironment(
+    'RESTAURANT_PUSH_ENDPOINT',
+    defaultValue: 'https://mane-restaurant-push.'
+        'mane-delivery-tiago.workers.dev/notify-order',
+  );
 
   static void notify(String orderId) {
     if (_endpoint.isEmpty) return;
