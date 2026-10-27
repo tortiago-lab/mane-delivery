@@ -281,6 +281,45 @@ service cloud.firestore {
 
     match /restaurant_users/{userId} {
 
+      // Push pertence ao usuário autenticado, nunca ao vínculo de outro usuário.
+      // O documento deve ter sido previamente criado por um administrador.
+      function validPushTokenAt(tokens, index) {
+        return tokens.size() <= index ||
+          (tokens[index] is string &&
+            tokens[index].size() > 0 &&
+            tokens[index].size() <= 4096);
+      }
+
+      function validPushTokens(tokens) {
+        return tokens is list && tokens.size() <= 20 &&
+          validPushTokenAt(tokens, 0) && validPushTokenAt(tokens, 1) &&
+          validPushTokenAt(tokens, 2) && validPushTokenAt(tokens, 3) &&
+          validPushTokenAt(tokens, 4) && validPushTokenAt(tokens, 5) &&
+          validPushTokenAt(tokens, 6) && validPushTokenAt(tokens, 7) &&
+          validPushTokenAt(tokens, 8) && validPushTokenAt(tokens, 9) &&
+          validPushTokenAt(tokens, 10) && validPushTokenAt(tokens, 11) &&
+          validPushTokenAt(tokens, 12) && validPushTokenAt(tokens, 13) &&
+          validPushTokenAt(tokens, 14) && validPushTokenAt(tokens, 15) &&
+          validPushTokenAt(tokens, 16) && validPushTokenAt(tokens, 17) &&
+          validPushTokenAt(tokens, 18) && validPushTokenAt(tokens, 19);
+      }
+
+      function validOwnPushUpdate() {
+        return loggedIn() &&
+          request.auth.uid == userId &&
+          resource.data.role == 'restaurant' &&
+          resource.data.restaurantId is string &&
+          resource.data.restaurantId.size() > 0 &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'fcmTokens',
+            'fcmTokenUpdatedAt',
+            'notificationsEnabled'
+          ]) &&
+          validPushTokens(request.resource.data.fcmTokens) &&
+          request.resource.data.notificationsEnabled is bool &&
+          request.resource.data.fcmTokenUpdatedAt == request.time;
+      }
+
       // Estrutura recomendada: documento com ID igual ao UID.
       // Compatibilidade: também permite ler o próprio vínculo legado,
       // quando termsAcceptedUid corresponde ao usuário autenticado.
@@ -296,8 +335,8 @@ service cloud.firestore {
       // Somente administrador cria ou exclui vínculos.
       allow create, delete: if isAdmin();
 
-      // O restaurante pode atualizar somente os campos do próprio aceite.
-      allow update: if isAdmin() ||
+      // Aceite e push têm permissões independentes e campos limitados.
+      allow update: if isAdmin() || validOwnPushUpdate() ||
         (
           loggedIn() &&
           (
