@@ -24,6 +24,9 @@ void main() {
     // No Firebase app is initialized. Splash must not require a server probe.
     await tester.pumpWidget(
       MaterialApp(
+        // Replace the warm-up app and its Navigator. Updating only `home`
+        // can keep the previously generated root route alive.
+        key: const ValueKey('splash-startup-app'),
         home: SplashScreen(
           nextRouteName: '/restaurante/teste',
           nextPage: Builder(
@@ -34,9 +37,12 @@ void main() {
         ),
       ),
     );
+    expect(find.byType(SplashScreen), findsOneWidget);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     // Start the destination immediately when cached artwork is ready, rather
-    // than waiting through the previous 1350 ms minimum duration.
+    // than waiting through the previous 1350 ms minimum duration. Allow a
+    // rendering frame; do not settle the animation before checking the bound.
     expect(find.text('/restaurante/teste'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
