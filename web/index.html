@@ -10,6 +10,35 @@
 
   <meta charset="UTF-8">
 
+  <!-- Antecipar conexões usadas pelo Firebase durante a inicialização. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+
+  <!-- Visível antes do download/execução do Flutter e do login inicial.
+       Não depende de imagens, fontes externas ou chamadas ao Firebase. -->
+  <style>
+    html, body { margin: 0; min-height: 100%; background: #070a0f; }
+    #app-startup {
+      position: fixed; inset: 0; z-index: 2147483647;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 18px; padding: 24px;
+      color: #ffc400; background: #070a0f; text-align: center;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    #app-startup strong { font-size: 30px; letter-spacing: -.5px; }
+    #app-startup p { margin: 0; color: #fff; font-size: 14px; }
+    .startup-spinner {
+      width: 28px; height: 28px; border: 3px solid #51420f;
+      border-top-color: #ffc400; border-radius: 50%;
+      animation: startup-spin .8s linear infinite;
+    }
+    @keyframes startup-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .startup-spinner { animation: none; }
+    }
+  </style>
+
   <meta
     http-equiv="X-UA-Compatible"
     content="IE=Edge"
@@ -123,8 +152,33 @@
 </head>
 
 <body>
+  <div id="app-startup" role="status" aria-live="polite" aria-busy="true">
+    <strong>Mané Delivery</strong>
+    <span class="startup-spinner" aria-hidden="true"></span>
+    <p id="app-startup-message">Abrindo seu delivery...</p>
+  </div>
+  <script>
+    // Remover somente quando o Flutter efetivamente desenhar sua primeira tela.
+    window.addEventListener('flutter-first-frame', function () {
+      document.getElementById('app-startup')?.remove();
+    }, { once: true });
+
+    function showStartupFailure() {
+      const message = document.getElementById('app-startup-message');
+      if (message) {
+        message.textContent = 'Não foi possível abrir. Atualize a página para tentar novamente.';
+        document.getElementById('app-startup').setAttribute('aria-busy', 'false');
+        document.querySelector('.startup-spinner')?.remove();
+      }
+    }
+  </script>
+  <noscript>
+    <style>#app-startup { display: none; } body { color: white; padding: 24px; }</style>
+    Ative o JavaScript no navegador para abrir o Mané Delivery.
+  </noscript>
   <script
     src="flutter_bootstrap.js"
+    onerror="showStartupFailure()"
     async>
   </script>
 </body>
