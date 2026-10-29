@@ -1,5 +1,3 @@
-﻿import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,7 +64,6 @@ class _SplashScreenState extends State<SplashScreen>
 
   Future<void> _load() async {
     final id = ++_runId;
-    final start = DateTime.now();
     setState(() {
       _progress = 0;
       _failed = false;
@@ -83,43 +80,16 @@ class _SplashScreenState extends State<SplashScreen>
       _advance(id, .25, 'Identidade visual carregada');
       if (!_valid(id)) return;
 
-      // Etapa 2: Firebase Auth já foi inicializado no main.dart.
-      FirebaseAuth.instance.currentUser;
-      _advance(id, .50, 'Sess\u00e3o verificada');
-
-      // Etapa 3: testa o acesso à coleção usada na Home.
-      await FirebaseFirestore.instance
-          .collection('restaurantes')
-          .limit(1)
-          .get(const GetOptions(source: Source.server))
-          .timeout(const Duration(seconds: 12));
-      _advance(id, .75, 'Estabelecimentos conectados');
-      if (!_valid(id)) return;
-
-      // Etapa 4: verifica o acesso aos produtos sem baixar o catálogo todo.
-      await FirebaseFirestore.instance
-          .collection('produtos')
-          .limit(1)
-          .get(const GetOptions(source: Source.server))
-          .timeout(const Duration(seconds: 12));
+      // Auth foi preparado no main. Home e cardápio carregam seus próprios
+      // dados; consultas de diagnóstico aqui só repetiam acesso ao servidor.
       _advance(id, 1, 'Tudo pronto!');
-      if (!_valid(id)) return;
-
-      // Tempo mínimo apenas para evitar um flash visual em conexões rápidas.
-      const minimum = Duration(milliseconds: 1350);
-      final elapsed = DateTime.now().difference(start);
-      if (elapsed < minimum) {
-        await Future<void>.delayed(minimum - elapsed);
-      } else {
-        await Future<void>.delayed(const Duration(milliseconds: 260));
-      }
       if (_valid(id)) _open();
     } catch (error) {
       if (!_valid(id)) return;
       debugPrint('Splash Mané Delivery: $error');
       setState(() {
         _failed = true;
-        _status = 'N\u00e3o foi poss\u00edvel concluir a conex\u00e3o.';
+        _status = 'Não foi possível carregar a abertura.';
       });
     }
   }

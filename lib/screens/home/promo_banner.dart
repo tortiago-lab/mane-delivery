@@ -14,6 +14,8 @@ class PromoBanner extends StatefulWidget {
 
 class _PromoBannerState extends State<PromoBanner> {
   final PageController _pageController = PageController();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _bannersStream =
+      FirebaseFirestore.instance.collection('admin_banners').snapshots();
 
   Timer? _timer;
 
@@ -57,9 +59,7 @@ class _PromoBannerState extends State<PromoBanner> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('admin_banners')
-          .snapshots(),
+      stream: _bannersStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return widget.fallback;

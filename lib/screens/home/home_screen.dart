@@ -30,6 +30,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _restaurantsStream =
+      FirebaseFirestore.instance.collection('restaurantes').snapshots();
 
   String _selectedCategory = 'Todos';
   String _searchText = '';
@@ -445,7 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final localRestaurants = restaurantProvider.restaurants;
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('restaurantes').snapshots(),
+      stream: _restaurantsStream,
       builder: (context, snapshot) {
         final restaurants = snapshot.hasData
             ? _restaurantsFromSnapshot(
