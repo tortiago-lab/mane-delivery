@@ -38,7 +38,7 @@ class _SplashScreenState extends State<SplashScreen>
     super.initState();
     _entrance = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 950),
+      duration: const Duration(milliseconds: 1500),
     )..forward();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _load();
@@ -78,6 +78,11 @@ class _SplashScreenState extends State<SplashScreen>
         precacheImage(const AssetImage(_logo), context),
       ]).timeout(const Duration(seconds: 12));
       _advance(id, .25, 'Identidade visual carregada');
+      if (!_valid(id)) return;
+
+      // Deixa a identidade visual aparecer por uma animação completa.
+      // Se as imagens demorarem mais, não acrescenta outra espera de 1,5 s.
+      await _entrance.forward().orCancel;
       if (!_valid(id)) return;
 
       // Auth foi preparado no main. Home e cardápio carregam seus próprios

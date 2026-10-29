@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mane_delivery/screens/splash/splash_screen.dart';
 
 void main() {
-  testWidgets('cached splash opens the destination without Firebase probes', (
+  testWidgets('splash finishes its entrance before opening without Firebase probes', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold()));
@@ -40,9 +40,11 @@ void main() {
     expect(find.byType(SplashScreen), findsOneWidget);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    // Start the destination immediately when cached artwork is ready, rather
-    // than waiting through the previous 1350 ms minimum duration. Allow a
-    // rendering frame; do not settle the animation before checking the bound.
+    // Even cached artwork must remain visible long enough for branding.
+    expect(find.text('/restaurante/teste'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.pump();
+    // No Firebase app is initialized, so navigation cannot depend on probes.
     expect(find.text('/restaurante/teste'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
