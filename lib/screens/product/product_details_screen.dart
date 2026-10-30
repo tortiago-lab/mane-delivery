@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/product.dart';
+import '../../services/product_image_url.dart';
 
 class ProductOptionGroup {
   final String id;
@@ -347,7 +348,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     }
 
     return Image.network(
-      imageUrl,
+      productImageUrl(imageUrl),
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) {
         return _buildImagePlaceholder();

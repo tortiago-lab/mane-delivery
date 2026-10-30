@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/product.dart';
 import '../../services/delivery_fee_resolver.dart';
+import '../../services/product_image_url.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../checkout/checkout_screen.dart';
 import '../product/product_details_screen.dart';
@@ -2780,7 +2781,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       child: imageUrl.trim().isEmpty
           ? placeholder
           : Image.network(
-              imageUrl,
+              productImageUrl(imageUrl, maximumWidth: 600),
               width: width,
               height: height,
               fit: BoxFit.cover,
