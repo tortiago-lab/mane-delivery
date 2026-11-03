@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 
 import '../../models/product.dart';
 import '../../services/delivery_fee_resolver.dart';
+import '../../services/menu_visit_service.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../checkout/checkout_screen.dart';
 import '../product/product_details_screen.dart';
@@ -129,6 +130,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(MenuVisitService.record(_restaurantId));
 
     _productsStream = FirebaseFirestore.instance
         .collection('produtos')
