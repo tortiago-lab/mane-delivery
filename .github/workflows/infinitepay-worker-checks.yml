@@ -29,6 +29,11 @@ jobs:
         run: |
           node --check integrations/infinitepay/worker/src/checkout.mjs
           node --check integrations/infinitepay/worker/src/legacy-cart.mjs
+      - name: Bundle Worker without publishing
+        working-directory: integrations/infinitepay/worker
+        run: |
+          npm install --ignore-scripts
+          npx wrangler deploy --dry-run --outdir /tmp/mane-worker-preview
       - name: Check Cloudflare Worker entrypoint JavaScript syntax
         run: node --check integrations/infinitepay/worker/src/index.js
       - name: Check Cloudflare Worker pricing JavaScript syntax
