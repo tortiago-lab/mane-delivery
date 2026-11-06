@@ -5,4 +5,4 @@ compatibility_date = "2026-10-01"
 # Configure FIREBASE_PROJECT_ID with the real Firebase project ID.
 # Never put service account JSON or API keys in this file.
 [vars]
-FIREBASE_PROJECT_ID = "CONFIGURE_FIREBASE_PROJECT_ID"
+FIREBASE_PROJECT_ID = "pede-ai-floripa"
