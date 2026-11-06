@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, importPKCS8, SignJWT } from 'jose';
 import { verifyLegacyOrderCart } from './legacy-cart.mjs';
-import { authorizedMerchant, linkRequest } from './merchant-config.mjs';
+import { authorizedMerchant, linkRequest, merchantChargeAllowed } from './merchant-config.mjs';
 
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const API = 'https://api.checkout.infinitepay.io/links';
@@ -87,6 +87,7 @@ export async function startCheckout(request,env){
   const restaurant=decode(restaurantDoc);
   const merchant=authorizedMerchant(order.restaurantId,restaurant,env.INFINITEPAY_MERCHANTS_JSON);
   if(!restaurant||!merchant)return result({error:'merchant_not_approved'},403);
+  if(!merchantChargeAllowed(merchant,env.INFINITEPAY_ALLOW_HANDLE_ONLY))return result({error:'handle_only_payments_not_authorized'},403);
   const profile=decode(await readDoc(env,token,`customer_profiles/${user}`));
   if(!profile||!profile.address||!profile.address.neighborhood)return result({error:'missing_trusted_address'},409);
   const catalog=await getCatalog(env,token,order.restaurantId);
