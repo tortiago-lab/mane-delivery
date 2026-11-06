@@ -1515,7 +1515,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         final category = _settingText(settings, 'category', widget.category);
 
         // O restaurante pode desligar a recomendação nas configurações.
-        _maneSmartEnabled = settings['maneInteligenteEnabled'] != false;
+        _maneSmartEnabled = settings?['maneInteligenteEnabled'] != false;
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _productsStream,
