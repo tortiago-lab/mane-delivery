@@ -1,0 +1,31 @@
+name: InfinitePay Worker checks
+
+on:
+  push:
+    branches:
+      - feature/infinitepay-confirmacao-segura
+    paths:
+      - "integrations/infinitepay/**"
+      - ".github/workflows/infinitepay-worker-checks.yml"
+  pull_request:
+    paths:
+      - "integrations/infinitepay/**"
+      - ".github/workflows/infinitepay-worker-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run standalone payment verification and pricing tests
+        run: node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs
+      - name: Check Cloudflare Worker entrypoint JavaScript syntax
+        run: node --check integrations/infinitepay/worker/src/index.js
+      - name: Check Cloudflare Worker pricing JavaScript syntax
+        run: node --check integrations/infinitepay/worker/src/pricing.mjs
