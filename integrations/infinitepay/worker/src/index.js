@@ -74,6 +74,7 @@ async function updateOrderAfterPayment(order, orderPath, verified, env, accessTo
     name,
     fields: {
       paymentStatus: stringField('Pago'),
+      status: stringField('Confirmado'),
       infinitePayTransactionNsu: stringField(verified.transactionNsu),
       infinitePayOrderNsu: stringField(verified.orderNsu),
       infinitePayConfirmedAt: timestampField(now),
