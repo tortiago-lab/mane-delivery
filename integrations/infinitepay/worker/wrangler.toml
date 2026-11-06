@@ -6,3 +6,6 @@ compatibility_date = "2026-10-01"
 # Never put service account JSON or API keys in this file.
 [vars]
 FIREBASE_PROJECT_ID = "pede-ai-floripa"
+# Deploy de infraestrutura SEM cobranças reais. Alterar somente após auditoria e teste.
+INFINITEPAY_ENABLE_CHECKOUT = "false"
+ALLOWED_ORIGINS = "https://manedeliveryapp.com.br"
