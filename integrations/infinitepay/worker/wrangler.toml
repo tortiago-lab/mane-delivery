@@ -8,4 +8,7 @@ compatibility_date = "2026-10-01"
 FIREBASE_PROJECT_ID = "pede-ai-floripa"
 # Deploy de infraestrutura SEM cobranças reais. Alterar somente após auditoria e teste.
 INFINITEPAY_ENABLE_CHECKOUT = "false"
+# Handle-only links lack provider-side expiry and one-time payment safeguards.
+# Explicit review and approval required before changing this switch.
+INFINITEPAY_ALLOW_HANDLE_ONLY = "false"
 ALLOWED_ORIGINS = "https://manedeliveryapp.com.br"
