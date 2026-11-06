@@ -106,6 +106,12 @@ async function confirmWebhook(request, env) {
   let event;
   try { event = JSON.parse(bytes); } catch { return json({ error: 'bad_json' }, 400); }
   if (!event || typeof event !== 'object') return json({ error: 'bad_event' }, 400);
+  // Never treat refunds/cancellations as paid. Their handling must be
+  // reconciled separately before production rollout.
+  const eventType = event.event || event.type || event.status;
+  if (eventType === 'refunded' || eventType === 'canceled') {
+    return json({ acknowledged: true, requiresReconciliation: true });
+  }
   const orderNsu = event.order_nsu;
   const transactionNsu = event.transaction_nsu;
   const slug = event.invoice_slug;
@@ -165,6 +171,36 @@ async function confirmWebhook(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const origin = request.headers.get('origin') || '';
+    const allowedOrigins = (env.ALLOWED_ORIGINS || 'https://manedeliveryapp.com.br')
+      .split(',').map(value => value.trim()).filter(Boolean);
+    const permitted = allowedOrigins.includes(origin);
+    if (request.method === 'OPTIONS') {
+      if (!permitted) return new Response(null, { status: 403 });
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': origin,
+          'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'authorization, content-type',
+          'Access-Control-Max-Age': '600',
+          'Vary': 'Origin',
+        },
+      });
+    }
+    if (url.pathname === '/checkout' && origin && !permitted) {
+      return json({ error: 'origin_not_allowed' }, 403);
+    }
+    const withCors = response => {
+      if (!permitted) return response;
+      const headers = new Headers(response.headers);
+      headers.set('Access-Control-Allow-Origin', origin);
+      headers.set('Vary', 'Origin');
+      return new Response(response.body, {
+        status: response.status,
+        headers,
+      });
+    };
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ service: 'mane-delivery-pagamentos', status: 'online', livePaymentsEnabled: false });
     }
@@ -175,7 +211,7 @@ export default {
     if (request.method === 'POST' && url.pathname === '/checkout') {
       // Deliberately disabled until backend validates product prices, extras,
       // discounts, delivery fees and the merchant's account ownership.
-      return startCheckout(request, env);
+      return withCors(await startCheckout(request, env));
     }
     return json({ error: 'not_found' }, 404);
   },
