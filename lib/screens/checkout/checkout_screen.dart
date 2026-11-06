@@ -1210,7 +1210,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _startInfinitePayFlow() async {
     if (!mounted || _confirmingOrder || _pixFlowActive || !_infinitePayEnabled ||
-        _infinitePayWorkerUrl.isEmpty) return;
+        _infinitePayWorkerUrl.isEmpty) {
+      return;
+    }
 
     if (!await _requireCompleteProfile() || !mounted) return;
     if (!_hasAddress || !await _ensureDeliveryFeeSelected() || !mounted) return;
