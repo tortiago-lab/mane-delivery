@@ -68,6 +68,10 @@ class FirebaseOrderService {
     return paymentMethod.trim().toLowerCase() == 'pix';
   }
 
+  static bool _requiresOnlinePayment(String paymentMethod) {
+    return _isPix(paymentMethod) || paymentMethod == 'InfinitePay';
+  }
+
   static Future<String> _resolveRestaurantId({
     required String providedRestaurantId,
     required String restaurantName,
@@ -156,9 +160,9 @@ class FirebaseOrderService {
       restaurantName: restaurantName,
     );
 
-    final paymentWithPix = _isPix(paymentMethod);
+    final paymentPendingOnline = _requiresOnlinePayment(paymentMethod);
 
-    final initialStatus = paymentWithPix
+    final initialStatus = paymentPendingOnline
         ? 'Aguardando pagamento'
         : 'Aguardando confirmação';
 
@@ -185,7 +189,7 @@ class FirebaseOrderService {
       'deliveryAddress': cleanDeliveryAddress,
       'deliveryDescription': resolvedDeliveryDescription,
       'status': initialStatus,
-      'paymentStatus': paymentWithPix
+      'paymentStatus': paymentPendingOnline
           ? 'Aguardando pagamento'
           : 'Pagamento na entrega',
       'createdAt': FieldValue.serverTimestamp(),
