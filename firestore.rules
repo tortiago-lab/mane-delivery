@@ -135,6 +135,14 @@ service cloud.firestore {
         request.resource.data.total >= 0 &&
         request.resource.data.paymentMethod is string &&
         request.resource.data.paymentStatus is string &&
+        // Never accept payment confirmation or provider verification from browsers.
+        !request.resource.data.keys().hasAny([
+          'paymentProvider',
+          'infinitePayOrderNsu',
+          'infinitePayTransactionNsu',
+          'infinitePayCaptureMethod',
+          'infinitePayConfirmedAt'
+        ]) &&
         (
           (
             request.resource.data.paymentMethod == 'Pix' &&
@@ -156,7 +164,13 @@ service cloud.firestore {
             )
           ) ||
           (
+            request.resource.data.paymentMethod == 'InfinitePay' &&
+            request.resource.data.status == 'Aguardando pagamento' &&
+            request.resource.data.paymentStatus == 'Aguardando pagamento'
+          ) ||
+          (
             request.resource.data.paymentMethod != 'Pix' &&
+            request.resource.data.paymentMethod != 'InfinitePay' &&
             request.resource.data.status == 'Aguardando confirmação' &&
             request.resource.data.paymentStatus == 'Pagamento na entrega'
           )
