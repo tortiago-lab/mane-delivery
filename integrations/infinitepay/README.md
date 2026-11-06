@@ -1,63 +1,35 @@
-# Mané Delivery — InfinitePay (implementação em andamento)
+# Mané Delivery — InfinitePay (preparado em branch, NÃO publicado)
 
-**Status:** módulo inicial de validação pronto; integração de pagamentos **NÃO está ativa**.
-Nenhum arquivo de checkout, regra de produção ou credencial foi alterado.
+Este módulo prepara o checkout integrado com confirmação de pagamento, separado do Worker de notificações e do Pix manual. A integração está **DESATIVADA** para dinheiro real no Worker em produção e ainda precisa de testes integrados/reconciliação.
 
-## Descobertas no código atual
+## Cadastro simplificado de restaurantes
 
-- App Flutter Web usa Firebase Auth (login anônimo) e Firestore.
-- Coleção de pedidos: `pedidos`; campos atuais incluem `total`, `paymentMethod`, `paymentStatus`, `status`.
-- As regras atuais permitem que cliente crie pedidos com total enviado pelo navegador.
-- As regras permitem ao restaurante modificar `paymentStatus`. Isso **não pode**
-  ser utilizado para autorizar pagamentos InfinitePay.
-- O painel do estabelecimento está em outro repositório.
+O painel de cada restaurante inclui o campo **InfiniteTag** (opcional). O responsável poderá preenchê-lo quando quiser. Isso apenas registra um pedido de habilitação; **nunca libera cobranças automaticamente**.
 
-## Arquitetura prevista
+O administrador verifica que a InfiniteTag é da conta do restaurante e aprova no Firestore, no documento `restaurantes/{restaurantId}`, marcando:
 
-1. O cliente autenticado solicita checkout ao Cloudflare Worker.
-2. O Worker verifica Firebase ID Token e vínculo do pedido com o cliente.
-3. O Worker obtém preços, extras, frete e descontos de fontes confiáveis
-   (a modelagem efetiva deve ser inspecionada antes da implementação).
-4. O Worker cria tentativa de pagamento imutável, com `order_nsu` único,
-   `restaurantId`, InfiniteTag validada, `amountCents` e estado pendente.
-5. O Worker chama `POST https://api.checkout.infinitepay.io/links`, guarda
-   a URL da cobrança e retorna o checkout ao app.
-6. A InfinitePay chama o webhook público. **Não há assinatura no webhook.**
-   O webhook é apenas um sinal para iniciar verificação, nunca prova de pagamento.
-7. O backend encontra uma cobrança existente usando o `order_nsu` do evento
-   e verifica que `transaction_nsu` e `invoice_slug` estão presentes.
-8. O backend chama `POST https://api.checkout.infinitepay.io/payment_check`
-   com handle vinculado à loja, `order_nsu`, `transaction_nsu` e `slug`.
-9. Verifica `success=true`, `paid=true`, `amount` exato em centavos e
-   vínculo entre tentativa, loja e pedido, antes de alterar pagamento.
-10. Uma transação atômica no Firestore marca pagamento como pago apenas uma vez,
-    salvando identificador da transação. Webhooks repetidos não duplicam efeitos.
-11. Retorno do navegador jamais marca pedido como pago; apenas consulta estado.
-12. Reconciliar notificações perdidas com um mecanismo seguro de consulta.
+- `infinitePayVerifiedHandle`: a InfiniteTag validada, idêntica a `infinitePayHandle`, sem `$`;
+- `infinitePayEnabled`: `true`.
 
-## Segurança obrigatória antes de publicar
+O Worker consulta esses valores a cada tentativa. Mudar a InfiniteTag invalida a aprovação anterior. Isso permite adicionar novos restaurantes **sem publicar código novo nem guardar segredo por estabelecimento**. Uma API Key é opcional e fica apenas na Cloudflare, quando houver necessidade dos recursos avançados.
 
-- Proibir escritas de cliente/restaurante nos campos de pagamento verificado.
-  Criar campo separado para mera declaração manual do Pix antigo, se necessário.
-- Não aceitar `amountCents`, InfiniteTag ou destino financeiro como parâmetros
-  autoritativos enviados pelo navegador.
-- Impedir alteração de carrinho, preços ou frete depois da criação da tentativa.
-- Considerar que a API não oferece split. Uma conta InfinitePay validada por loja.
-- Guardar chaves somente no servidor, preferindo `single_payment` e
-  `valid_until` quando API Key estiver disponível.
-- Lidar com cancelamentos e estornos; definir política de pedidos em processamento.
-- Configurar Firestore REST com conta de serviço de privilégio mínimo no Worker.
-- Não publicar secrets nem credenciais em GitHub.
-- Testar pagamentos reais de valor baixo; InfinitePay não oferece sandbox.
-- **Nunca fazer deploy automaticamente.**
+## Métodos e segurança
 
-## Testes locais do validador
+- O cliente escolhe InfinitePay e paga com **cartão de crédito ou Pix** no checkout da InfinitePay.
+- O pedido fica `paymentMethod: 'InfinitePay'` e `paymentStatus: 'Aguardando pagamento'` até a confirmação do servidor.
+- O Worker autentica o usuário Firebase, recalcula carrinho, extras e frete e cria a tentativa vinculada ao pedido.
+- O webhook não é autenticado criptograficamente: **nunca** marca pedido como pago por si só. O Worker confirma `success`, `paid`, valor e identificadores com `/payment_check`, grava o meio usado `infinitePayCaptureMethod` e atualiza o Firestore com pré-condições de atualização.
+- As regras do Firestore impedem o cliente e o estabelecimento de forjar confirmação de pagamentos InfinitePay. Lembre-se: conta de serviço de servidor contorna regras; precisa de IAM restrito.
+- A InfinitePay **não oferece split** e cada loja recebe na conta indicada por sua InfiniteTag/chave.
+- **Sem API Key, o link pode ser reutilizado e não expira.** O Worker exige liberação adicional `INFINITEPAY_ALLOW_HANDLE_ONLY=true`, atualmente `false`. A flag `INFINITEPAY_ENABLE_CHECKOUT` também está `false`.
+- Com API Key por loja, o Worker aplica `single_payment=true` e validade curta.
 
-```sh
-node --test integrations/infinitepay/verify-payment.test.mjs
+## Testes e implantação
+
+Veja o guia atualizado **[worker/DEPLOY.md](worker/DEPLOY.md)**, com variáveis, aprovação de lojas, fluxo, riscos, testes e orientação para preservar a versão local.
+
+```bash
+node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs integrations/infinitepay/worker/src/legacy-cart.test.mjs integrations/infinitepay/worker/src/merchant-config.test.mjs
 ```
 
-O verificador puro nesta pasta é apenas uma peça da integração segura. Ele não
-deve ser chamado com dados de confirmação vindos diretamente do navegador.
-
-Documentação: https://www.infinitepay.io/checkout-documentacao
+As branches **não são a aplicação instalada**. O app local em `mane_delivery_v2` tem mudanças próprias: não substituir checkout, `firestore.rules` ou `firebase.json` sem merge e revisão. A InfinitePay não tem sandbox; cobranças de teste são reais. Não habilitar cobranças reais antes de testes de ponta a ponta e estratégia de estornos/reconciliação.
