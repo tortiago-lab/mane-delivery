@@ -1,0 +1,35 @@
+name: InfinitePay Flutter compile and analyze
+
+on:
+  push:
+    branches:
+      - feature/infinitepay-confirmacao-segura
+    paths:
+      - "lib/**"
+      - "pubspec.*"
+      - ".github/workflows/infinitepay-flutter-checks.yml"
+  pull_request:
+    paths:
+      - "lib/**"
+      - "pubspec.*"
+      - ".github/workflows/infinitepay-flutter-checks.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  flutter-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+      - name: Fetch dependencies
+        run: flutter pub get
+      - name: Analyze checkout code
+        run: flutter analyze lib/screens/checkout/checkout_screen.dart
+      - name: Compile Flutter web to catch integration errors
+        run: flutter build web --release
