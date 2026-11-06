@@ -34,6 +34,20 @@ jobs:
         run: |
           npm install --ignore-scripts
           npx wrangler deploy --dry-run --outdir /tmp/mane-worker-preview
+      - name: Validate safe Windows deploy script syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path integrations/infinitepay/worker/deploy-seguro.ps1),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
       - name: Check Cloudflare Worker entrypoint JavaScript syntax
         run: node --check integrations/infinitepay/worker/src/index.js
       - name: Check Cloudflare Worker pricing JavaScript syntax
