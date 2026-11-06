@@ -111,6 +111,10 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   final FocusNode _searchFocusNode = FocusNode();
 
   final Map<int, ItemCarrinho> _cartItems = {};
+  // O Mané Inteligente nunca adiciona produtos automaticamente.
+  List<Produto> _maneSmartCatalog = const <Produto>[];
+  bool _maneSmartEnabled = true;
+  bool _maneSmartOfferShown = false;
   final Map<int, List<ProductOptionGroup>> _optionGroupsByProductId = {};
   final GlobalKey _cartButtonKey = GlobalKey();
   final Map<int, GlobalKey> _productCardKeys = {};
@@ -594,6 +598,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         .map(_productFromDocument)
         .toList();
 
+    // Guarda somente produtos disponíveis do restaurante atual.
+    _maneSmartCatalog = products;
+
     products.sort((first, second) {
       final categoryComparison = _compareCategories(
         first.categoria,
@@ -792,6 +799,155 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     });
   }
 
+
+  // Recomendação local e determinística, sem enviar dados pessoais a IA.
+  // A seleção só usa produtos disponíveis e não presentes no carrinho.
+  int _maneSmartScore(Produto original, Produto candidate) {
+    final source = _normalizeText('${original.nome} ${original.categoria}');
+    final target = _normalizeText('${candidate.nome} ${candidate.categoria}');
+
+    bool hasAny(String value, List<String> terms) =>
+        terms.any((term) => value.contains(term));
+
+    const meals = <String>[
+      'hamburg', 'burger', 'lanche', 'sanduiche', 'pizza', 'pastel',
+      'salgado', 'cachorro quente', 'hot dog', 'marmita', 'prato feito',
+    ];
+    const beverages = <String>[
+      'refrigerante', 'suco', 'agua', 'bebidas', 'bebida', 'energetico',
+    ];
+    const alcoholic = <String>[
+      'cerveja', 'whisky', 'vodka', 'gin', 'destilado', 'drink',
+    ];
+    const sweets = <String>[
+      'acai', 'sorvete', 'sobremesa', 'doce', 'bolo',
+    ];
+
+    if (hasAny(source, alcoholic)) {
+      if (hasAny(target, ['gelo'])) return 100;
+      if (hasAny(target, ['amendoim', 'petisco', 'salgadinho'])) return 75;
+      if (hasAny(target, ['energetico', 'agua tonica'])) return 60;
+    }
+    if (hasAny(source, meals)) {
+      if (hasAny(target, ['batata', 'fritas'])) return 100;
+      if (hasAny(target, ['refrigerante', 'suco'])) return 90;
+      if (hasAny(target, ['sobremesa', 'doce'])) return 40;
+    }
+    if (hasAny(source, beverages)) {
+      if (hasAny(target, ['salgadinho', 'petisco', 'amendoim'])) return 85;
+      if (hasAny(target, ['gelo'])) return 70;
+    }
+    if (hasAny(source, sweets)) {
+      if (hasAny(target, ['cafe', 'cappuccino'])) return 70;
+      if (hasAny(source, ['acai']) &&
+          hasAny(target, ['granola', 'leite em po', 'pacoca'])) {
+        return 100;
+      }
+    }
+    return 0;
+  }
+
+  Future<void> _offerManeInteligente(Produto justAdded) async {
+    if (!mounted || _maneSmartOfferShown || !_maneSmartEnabled) return;
+
+    Produto? suggestion;
+    var bestScore = 0;
+    for (final candidate in _maneSmartCatalog) {
+      if (candidate.id == justAdded.id ||
+          _cartItems.containsKey(candidate.id) ||
+          candidate.preco <= 0) {
+        continue;
+      }
+      final score = _maneSmartScore(justAdded, candidate);
+      if (score > bestScore) {
+        bestScore = score;
+        suggestion = candidate;
+      }
+    }
+    if (suggestion == null) return;
+
+    // Uma sugestão por visita, para não interromper compras repetidamente.
+    _maneSmartOfferShown = true;
+    final chosen = suggestion;
+    final accepted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 6, 22, 25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.auto_awesome_rounded, color: accentColor),
+                SizedBox(width: 9),
+                Text('Mané Inteligente',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text('Que tal completar seu pedido?',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            const SizedBox(height: 8),
+            Text(chosen.nome,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(_formatPrice(chosen.preco),
+                style: const TextStyle(fontWeight: FontWeight.w800, color: primaryColor)),
+            const SizedBox(height: 8),
+            const Text('Sugestão opcional. Nada será adicionado sem sua confirmação.',
+                style: TextStyle(color: mutedColor, fontSize: 12)),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.pop(sheetContext, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: primaryColor,
+                ),
+                child: const Text('Ver e adicionar ao carrinho'),
+              ),
+            ),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () => Navigator.pop(sheetContext, false),
+                child: const Text('Agora não'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (!mounted || accepted != true) return;
+    // Reutiliza a tela de detalhes e a validação dos adicionais existentes.
+    final selectedItem = await Navigator.push<ItemCarrinho>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailsScreen(
+          produto: chosen,
+          itemInicial: _cartItems[chosen.id],
+          optionGroups: _optionGroupsByProductId[chosen.id] ??
+              const <ProductOptionGroup>[],
+        ),
+      ),
+    );
+    if (!mounted || selectedItem == null) return;
+    setState(() => _cartItems[chosen.id] = selectedItem);
+    _animateProductCardToCart(chosen);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${chosen.nome} foi adicionado ao carrinho.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   Future<void> _openProductDetails(Produto product) async {
     HapticFeedback.lightImpact();
 
@@ -832,6 +988,10 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+
+    if (!updating) {
+      await _offerManeInteligente(product);
+    }
   }
 
   void _toggleFavorite() {
@@ -1353,6 +1513,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         );
 
         final category = _settingText(settings, 'category', widget.category);
+
+        // O restaurante pode desligar a recomendação nas configurações.
+        _maneSmartEnabled = settings['maneInteligenteEnabled'] != false;
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _productsStream,
