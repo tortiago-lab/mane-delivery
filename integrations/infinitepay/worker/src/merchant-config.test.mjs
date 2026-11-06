@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizedMerchant, linkRequest, validHandle } from './merchant-config.mjs';
+import { authorizedMerchant, linkRequest, validHandle, merchantChargeAllowed } from './merchant-config.mjs';
 const base = {
   active: true,
   infinitePayHandle: 'loja-teste',
@@ -48,4 +48,10 @@ test('key-backed link limits single use and has short validity', () => {
   assert.equal(payload.options.single_payment,true);
   assert.equal(payload.options.valid_until,new Date(20*60*1000).toISOString());
   assert.equal(headers['X-Api-Key'],'inchk_abc');
+});
+
+test('handle-only real checkout requires separate explicit approval', () => {
+  assert.equal(merchantChargeAllowed({handle:'loja-teste',apiKey:null},'false'),false);
+  assert.equal(merchantChargeAllowed({handle:'loja-teste',apiKey:null},'true'),true);
+  assert.equal(merchantChargeAllowed({handle:'loja-teste',apiKey:'inchk_example'},'false'),true);
 });
