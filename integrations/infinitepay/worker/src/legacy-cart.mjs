@@ -90,6 +90,7 @@ export function verifyLegacyOrderCart(order, restaurant, catalog) {
   items.push({quantity:item.quantity,price:unit+extraCents,description:String(product.name||'Produto').slice(0,120)});
  }
  if(count!==order.itemCount || subtotal!==toCents(order.subtotal)) fail('subtotal_mismatch');
+ if(subtotal<toCents(restaurant.minimumOrder??0)) fail('below_restaurant_minimum');
  const fees=restaurant.deliveryFees;
  let fee;
  if(fees && typeof fees==='object' && Object.keys(fees).length) {
