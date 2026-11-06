@@ -1,0 +1,173 @@
+import { importPKCS8, SignJWT } from 'jose';
+
+const INFINITEPAY_API = 'https://api.checkout.infinitepay.io';
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+
+function field(data, key) {
+  const value = data?.fields?.[key];
+  if (!value) return undefined;
+  if ('stringValue' in value) return value.stringValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('booleanValue' in value) return value.booleanValue;
+  if ('doubleValue' in value) return value.doubleValue;
+  return undefined;
+}
+
+function stringField(value) { return { stringValue: value }; }
+function timestampField(value) { return { timestampValue: value }; }
+
+async function firestoreAccessToken(env) {
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    throw new Error('Firebase service account secret is not configured');
+  }
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if (!account.client_email || !account.private_key || account.project_id !== env.FIREBASE_PROJECT_ID) {
+    throw new Error('Firebase service account project mismatch');
+  }
+  const key = await importPKCS8(account.private_key, 'RS256');
+  const now = Math.floor(Date.now() / 1000);
+  const assertion = await new SignJWT({
+    scope: 'https://www.googleapis.com/auth/datastore',
+  })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT' })
+    .setIssuer(account.client_email)
+    .setSubject(account.client_email)
+    .setAudience('https://oauth2.googleapis.com/token')
+    .setIssuedAt(now)
+    .setExpirationTime(now + 3000)
+    .sign(key);
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion,
+    }),
+  });
+  if (!response.ok) throw new Error('Failed to authenticate Firebase service account');
+  const body = await response.json();
+  return body.access_token;
+}
+
+async function getDocument(path, env, accessToken) {
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/databases/(default)/documents/${path}`;
+  const response = await fetch(url, {
+    headers: { authorization: `Bearer ${accessToken}` },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Firestore read failed (${response.status})`);
+  return response.json();
+}
+
+async function updateOrderAfterPayment(order, orderPath, verified, env, accessToken) {
+  const name = order.name;
+  const now = new Date().toISOString();
+  const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/databases/(default)`;
+  const update = {
+    name,
+    fields: {
+      paymentStatus: stringField('Pago'),
+      infinitePayTransactionNsu: stringField(verified.transactionNsu),
+      infinitePayOrderNsu: stringField(verified.orderNsu),
+      infinitePayConfirmedAt: timestampField(now),
+      updatedAt: timestampField(now),
+    },
+  };
+  // Optimistic concurrency / compare-and-swap. Never overwrite another change.
+  const response = await fetch(`${base}/documents:commit`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      writes: [{
+        update,
+        updateMask: { fieldPaths: Object.keys(update.fields) },
+        currentDocument: { updateTime: order.updateTime },
+      }],
+    }),
+  });
+  if (response.status === 409 || response.status === 412) {
+    throw new Error('Order changed during payment confirmation; retry verification');
+  }
+  if (!response.ok) throw new Error(`Firestore payment update failed (${response.status})`);
+  return response.json();
+}
+
+async function confirmWebhook(request, env) {
+  const bytes = await request.text();
+  if (bytes.length > 10000) return json({ error: 'payload_too_large' }, 413);
+  let event;
+  try { event = JSON.parse(bytes); } catch { return json({ error: 'bad_json' }, 400); }
+  if (!event || typeof event !== 'object') return json({ error: 'bad_event' }, 400);
+  const orderNsu = event.order_nsu;
+  const transactionNsu = event.transaction_nsu;
+  const slug = event.invoice_slug;
+  if (![orderNsu, transactionNsu, slug].every(v => typeof v === 'string' && v.length > 0 && v.length < 256)) {
+    return json({ error: 'missing_identifiers' }, 400);
+  }
+  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(orderNsu)) return json({ error: 'invalid_order_id' }, 400);
+  const accessToken = await firestoreAccessToken(env);
+  // Only pre-created, server-authorized payment attempts may be confirmed.
+  const attempt = await getDocument(`infinitepay_payments/${encodeURIComponent(orderNsu)}`, env, accessToken);
+  if (!attempt) return json({ error: 'payment_attempt_unknown' }, 404);
+  const restaurantId = field(attempt, 'restaurantId');
+  const orderId = field(attempt, 'orderId');
+  const handle = field(attempt, 'handle');
+  const amountCents = field(attempt, 'amountCents');
+  if (![restaurantId, orderId, handle].every(v => typeof v === 'string' && v.length > 0) ||
+      !Number.isSafeInteger(amountCents) || amountCents < 100 ||
+      !/^[a-zA-Z0-9_-]+$/.test(orderId)) {
+    return json({ error: 'invalid_authorized_attempt' }, 409);
+  }
+  const order = await getDocument(`pedidos/${encodeURIComponent(orderId)}`, env, accessToken);
+  if (!order || field(order, 'restaurantId') !== restaurantId ||
+      Math.round(Number(field(order, 'total')) * 100) !== amountCents) {
+    return json({ error: 'order_mismatch' }, 409);
+  }
+  if (field(order, 'paymentStatus') === 'Pago') {
+    return field(order, 'infinitePayTransactionNsu') === transactionNsu
+      ? json({ acknowledged: true, alreadyConfirmed: true })
+      : json({ error: 'different_transaction_already_confirmed' }, 409);
+  }
+  if (field(order, 'paymentStatus') !== 'Aguardando pagamento') {
+    return json({ error: 'order_not_pending' }, 409);
+  }
+  // The webhook is unsigned and must NEVER itself authorize payment.
+  const verifyResponse = await fetch(`${INFINITEPAY_API}/payment_check`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ handle, order_nsu: orderNsu, transaction_nsu: transactionNsu, slug }),
+  });
+  if (!verifyResponse.ok) throw new Error('InfinitePay verification unavailable');
+  const verified = await verifyResponse.json();
+  if (verified.success !== true || verified.paid !== true || verified.amount !== amountCents ||
+      !['pix', 'credit_card'].includes(verified.capture_method)) {
+    return json({ error: 'payment_unverified' }, 409);
+  }
+  await updateOrderAfterPayment(order, orderId, { orderNsu, transactionNsu }, env, accessToken);
+  return json({ acknowledged: true });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return json({ service: 'mane-delivery-pagamentos', status: 'online', livePaymentsEnabled: false });
+    }
+    if (request.method === 'POST' && url.pathname === '/webhook/infinitepay') {
+      try { return await confirmWebhook(request, env); }
+      catch (error) { console.error('InfinitePay webhook processing failed:', error.message); return json({ error: 'verification_unavailable' }, 503); }
+    }
+    if (request.method === 'POST' && url.pathname === '/checkout') {
+      // Deliberately disabled until backend validates product prices, extras,
+      // discounts, delivery fees and the merchant's account ownership.
+      return json({ error: 'checkout_not_activated', detail: 'Trusted pricing and merchant verification required' }, 503);
+    }
+    return json({ error: 'not_found' }, 404);
+  },
+};
