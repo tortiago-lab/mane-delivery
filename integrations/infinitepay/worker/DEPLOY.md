@@ -17,7 +17,7 @@ npm install
 npx wrangler login
 ```
 
-No `wrangler.toml`, informe o `FIREBASE_PROJECT_ID` correto, mantendo
+O `wrangler.toml` já tem o projeto Firebase confirmado: `pede-ai-floripa`. Mantenha
 `name = "mane-delivery-pagamentos"`. Faça deploy de infraestrutura
 sem credenciais financeiras:
 
@@ -77,11 +77,32 @@ InfinitePay, essas opções não funcionam apenas com InfiniteTag.
 ## 3. Habilitar UI Flutter SOMENTE na loja autorizada
 
 O app Flutter traz a opção de pagamento escondida por padrão.
-Para compilar versão de teste apontando para o Worker:
+Para compilar e publicar o app apontando para o Worker sem perder a
+configuração no predeploy do Firebase Hosting:
+
+**PowerShell (Windows):**
+```powershell
+$env:INFINITEPAY_WORKER_URL="https://mane-delivery-pagamentos.<subdominio>.workers.dev"
+firebase deploy --only hosting:cliente --project pede-ai-floripa
+```
+
+**Bash (Linux/macOS):**
+```bash
+export INFINITEPAY_WORKER_URL="https://mane-delivery-pagamentos.<subdominio>.workers.dev"
+firebase deploy --only hosting:cliente --project pede-ai-floripa
+```
+
+O arquivo `firebase.json` agora executa `scripts/build-web.mjs`,
+que incorpora a variável pública do Worker no build. Se ela estiver
+ausente, a opção InfinitePay continua oculta no Flutter.
+
+**Atenção:** a branch também contém regras Firestore alteradas, que
+precisam ser revisadas e publicadas separadamente:
 
 ```bash
-flutter build web --release --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.<subdominio>.workers.dev
+firebase deploy --only firestore:rules --project pede-ai-floripa
 ```
+
 
 A opção aparece somente para lojas com `infinitePayEnabled: true`
 e `infinitePayHandle` preenchido em `restaurantes/{restaurantId}`.
