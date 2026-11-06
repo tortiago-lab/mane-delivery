@@ -1,3 +1,4 @@
+import { startCheckout } from './checkout.mjs';
 import { importPKCS8, SignJWT } from 'jose';
 
 const INFINITEPAY_API = 'https://api.checkout.infinitepay.io';
@@ -129,6 +130,13 @@ async function confirmWebhook(request, env) {
       Math.round(Number(field(order, 'total')) * 100) !== amountCents) {
     return json({ error: 'order_mismatch' }, 409);
   }
+  if (field(order, 'paymentProvider') !== 'infinitepay' ||
+      field(order, 'infinitePayOrderNsu') !== orderNsu ||
+      field(attempt, 'orderNsu') !== orderNsu ||
+      !field(attempt, 'checkoutUrl') ||
+      !['pending','paid'].includes(field(attempt, 'status'))) {
+    return json({ error: 'payment_not_authorized' }, 409);
+  }
   if (field(order, 'paymentStatus') === 'Pago') {
     return field(order, 'infinitePayTransactionNsu') === transactionNsu
       ? json({ acknowledged: true, alreadyConfirmed: true })
@@ -166,7 +174,7 @@ export default {
     if (request.method === 'POST' && url.pathname === '/checkout') {
       // Deliberately disabled until backend validates product prices, extras,
       // discounts, delivery fees and the merchant's account ownership.
-      return json({ error: 'checkout_not_activated', detail: 'Trusted pricing and merchant verification required' }, 503);
+      return startCheckout(request, env);
     }
     return json({ error: 'not_found' }, 404);
   },
