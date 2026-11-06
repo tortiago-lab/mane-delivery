@@ -68,7 +68,7 @@ function merchantConfig(env,restaurantId){
  return m;
 }
 function apiBody({handle,id,items,apiKey,origin}){
- return {handle,order_nsu:id,items,redirect_url:'https://manedeliveryapp.com.br/mane',
+ return {handle,order_nsu:id,items,redirect_url:`${origin}/retorno`,
    webhook:{url:`${origin}/webhook/infinitepay`,events:['paid','refunded','canceled']},
    options:{single_payment:true,valid_until:new Date(Date.now()+20*60*1000).toISOString(),
    payment_methods_enabled:['pix','credit_card']}};
