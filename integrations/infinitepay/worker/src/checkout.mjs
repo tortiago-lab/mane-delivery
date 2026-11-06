@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, importPKCS8, SignJWT } from 'jose';
 import { verifyLegacyOrderCart } from './legacy-cart.mjs';
+import { authorizedMerchant, linkRequest } from './merchant-config.mjs';
 
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const API = 'https://api.checkout.infinitepay.io/links';
@@ -61,18 +62,6 @@ async function identity(request,env){
  const {payload}=await jwtVerify(h.slice(7),jwks,{issuer:`https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,audience:env.FIREBASE_PROJECT_ID,algorithms:['RS256']});
  return typeof payload.user_id==='string'?payload.user_id:payload.sub;
 }
-function merchantConfig(env,restaurantId){
- const map=JSON.parse(env.INFINITEPAY_MERCHANTS_JSON??'{}');
- const m=map[restaurantId];
- if(!m||m.enabled!==true||!m.handle||typeof m.apiKey!=='string'||!m.apiKey.startsWith('inchk_'))return null;
- return m;
-}
-function apiBody({handle,id,items,apiKey,origin}){
- return {handle,order_nsu:id,items,redirect_url:`${origin}/retorno`,
-   webhook:{url:`${origin}/webhook/infinitepay`,events:['paid','refunded','canceled']},
-   options:{single_payment:true,valid_until:new Date(Date.now()+20*60*1000).toISOString(),
-   payment_methods_enabled:['pix','credit_card']}};
-}
 async function readRequest(request) {
  const str=await request.text();
  if(str.length>2000)throw Error('payload_too_large');
@@ -96,8 +85,8 @@ export async function startCheckout(request,env){
   if(!requiredID(order.restaurantId))return result({error:'invalid_restaurant'},409);
   const restaurantDoc=await readDoc(env,token,`restaurantes/${order.restaurantId}`);
   const restaurant=decode(restaurantDoc);
-  const merchant=merchantConfig(env,order.restaurantId);
-  if(!restaurant||!merchant||restaurant.infinitePayHandle!==merchant.handle)return result({error:'merchant_not_approved'},403);
+  const merchant=authorizedMerchant(order.restaurantId,restaurant,env.INFINITEPAY_MERCHANTS_JSON);
+  if(!restaurant||!merchant)return result({error:'merchant_not_approved'},403);
   const profile=decode(await readDoc(env,token,`customer_profiles/${user}`));
   if(!profile||!profile.address||!profile.address.neighborhood)return result({error:'missing_trusted_address'},409);
   const catalog=await getCatalog(env,token,order.restaurantId);
@@ -125,8 +114,9 @@ export async function startCheckout(request,env){
   const lock=await updateFields(env,token,doc.name,{paymentProvider:s('infinitepay'),infinitePayOrderNsu:s(attemptId)},doc.updateTime);
   if(!lock.ok)throw Error('could_not_lock_order');
   const origin=new URL(request.url).origin;
-  const payload=apiBody({handle:merchant.handle,id:attemptId,items:[...trusted.items,...(trusted.deliveryCents?[{quantity:1,price:trusted.deliveryCents,description:'Taxa de entrega'}]:[])],origin});
-  const response=await fetch(API,{method:'POST',headers:{'content-type':'application/json','X-Api-Key':merchant.apiKey},body:JSON.stringify(payload)});
+  const {payload,headers}=linkRequest({merchant,orderNsu:attemptId,
+    items:[...trusted.items,...(trusted.deliveryCents?[{quantity:1,price:trusted.deliveryCents,description:'Taxa de entrega'}]:[])],origin});
+  const response=await fetch(API,{method:'POST',headers,body:JSON.stringify(payload)});
   if(!response.ok)throw Error('infinitepay_link_failed');
   const link=await response.json();
   const checkoutUrl=link.url??link.checkout_url??link.link;
