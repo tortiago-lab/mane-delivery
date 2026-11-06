@@ -66,31 +66,39 @@ async function getDocument(path, env, accessToken) {
   return response.json();
 }
 
-async function updateOrderAfterPayment(order, orderPath, verified, env, accessToken) {
+async function updateOrderAfterPayment(order, attempt, verified, env, accessToken) {
   const name = order.name;
   const now = new Date().toISOString();
   const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/databases/(default)`;
-  const update = {
-    name,
-    fields: {
-      paymentStatus: stringField('Pago'),
-      status: stringField('Confirmado'),
-      infinitePayTransactionNsu: stringField(verified.transactionNsu),
-      infinitePayOrderNsu: stringField(verified.orderNsu),
-      infinitePayConfirmedAt: timestampField(now),
-      updatedAt: timestampField(now),
-    },
+  const orderFields = {
+    paymentStatus: stringField('Pago'),
+    status: stringField('Confirmado'),
+    infinitePayTransactionNsu: stringField(verified.transactionNsu),
+    infinitePayOrderNsu: stringField(verified.orderNsu),
+    infinitePayConfirmedAt: timestampField(now),
+    updatedAt: timestampField(now),
   };
-  // Optimistic concurrency / compare-and-swap. Never overwrite another change.
+  const attemptFields = {
+    status: stringField('paid'),
+    transactionNsu: stringField(verified.transactionNsu),
+    confirmedAt: timestampField(now),
+  };
   const response = await fetch(`${base}/documents:commit`, {
     method: 'POST',
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      writes: [{
-        update,
-        updateMask: { fieldPaths: Object.keys(update.fields) },
-        currentDocument: { updateTime: order.updateTime },
-      }],
+      writes: [
+        {
+          update: { name, fields: orderFields },
+          updateMask: { fieldPaths: Object.keys(orderFields) },
+          currentDocument: { updateTime: order.updateTime },
+        },
+        {
+          update: { name: attempt.name, fields: attemptFields },
+          updateMask: { fieldPaths: Object.keys(attemptFields) },
+          currentDocument: { updateTime: attempt.updateTime },
+        },
+      ],
     }),
   });
   if (response.status === 409 || response.status === 412) {
@@ -170,7 +178,7 @@ async function confirmWebhook(request, env) {
       !['pix', 'credit_card'].includes(verified.capture_method)) {
     return json({ error: 'payment_unverified' }, 409);
   }
-  await updateOrderAfterPayment(order, orderId, { orderNsu, transactionNsu }, env, accessToken);
+  await updateOrderAfterPayment(order, attempt, { orderNsu, transactionNsu }, env, accessToken);
   return json({ acknowledged: true });
 }
 
