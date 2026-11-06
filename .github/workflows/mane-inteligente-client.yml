@@ -1,0 +1,25 @@
+name: Mane Inteligente client checks
+on:
+  push:
+    branches:
+      - feature/mane-inteligente-sugestoes
+    paths:
+      - "lib/**"
+      - "pubspec.*"
+      - ".github/workflows/mane-inteligente-client.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flutter-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze lib/screens/restaurant/restaurant_details_screen.dart
+      - run: flutter build web --release
