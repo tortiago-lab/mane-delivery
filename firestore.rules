@@ -407,8 +407,16 @@ service cloud.firestore {
               'pixPaymentConfirmedAt',
               'updatedAt'
             ]) &&
+          // No merchant-side status/payment changes until a verified online
+          // payment has been committed by the Worker. Prevents forged "Pago"
+          // before a checkout attempt has attached paymentProvider.
           (
-            resource.data.get('paymentProvider', '') != 'infinitepay' ||
+            resource.data.get('paymentMethod', '') != 'InfinitePay' ||
+            resource.data.paymentStatus == 'Pago'
+          ) &&
+          (
+            resource.data.get('paymentProvider', '') != 'infinitepay' &&
+            resource.data.get('paymentMethod', '') != 'InfinitePay' ||
             (
               request.resource.data.paymentStatus == resource.data.paymentStatus &&
               !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pixPaymentConfirmedAt'])
