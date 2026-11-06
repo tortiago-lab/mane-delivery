@@ -74,6 +74,7 @@ async function updateOrderAfterPayment(order, attempt, verified, env, accessToke
     paymentStatus: stringField('Pago'),
     status: stringField('Confirmado'),
     infinitePayTransactionNsu: stringField(verified.transactionNsu),
+    infinitePayCaptureMethod: stringField(verified.captureMethod),
     infinitePayOrderNsu: stringField(verified.orderNsu),
     infinitePayConfirmedAt: timestampField(now),
     updatedAt: timestampField(now),
@@ -145,7 +146,7 @@ async function confirmWebhook(request, env) {
       Math.round(Number(field(order, 'total')) * 100) !== amountCents) {
     return json({ error: 'order_mismatch' }, 409);
   }
-  if (field(order, 'paymentMethod') !== 'Pix' || field(order, 'customerId') !== field(attempt, 'customerId')) {
+  if (field(order, 'paymentMethod') !== 'InfinitePay' || field(order, 'customerId') !== field(attempt, 'customerId')) {
     return json({ error: 'order_owner_or_method_mismatch' }, 409);
   }
   if (field(order, 'paymentProvider') !== 'infinitepay' ||
@@ -178,7 +179,7 @@ async function confirmWebhook(request, env) {
       !['pix', 'credit_card'].includes(verified.capture_method)) {
     return json({ error: 'payment_unverified' }, 409);
   }
-  await updateOrderAfterPayment(order, attempt, { orderNsu, transactionNsu }, env, accessToken);
+  await updateOrderAfterPayment(order, attempt, { orderNsu, transactionNsu, captureMethod: verified.capture_method }, env, accessToken);
   return json({ acknowledged: true });
 }
 
