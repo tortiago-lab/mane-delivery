@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: "22"
       - name: Run standalone payment verification and pricing tests
-        run: node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs
+        run: node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs integrations/infinitepay/worker/src/legacy-cart.test.mjs
       - name: Check Cloudflare Worker entrypoint JavaScript syntax
         run: node --check integrations/infinitepay/worker/src/index.js
       - name: Check Cloudflare Worker pricing JavaScript syntax
