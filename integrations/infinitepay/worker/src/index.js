@@ -207,6 +207,25 @@ export default {
         headers,
       });
     };
+    if (request.method === 'GET' && url.pathname === '/retorno') {
+      // Redirect parameters are untrusted hints, just like unsigned webhooks.
+      // Confirmation still requires an authoritative /payment_check result.
+      const order_nsu = url.searchParams.get('order_nsu');
+      const transaction_nsu = url.searchParams.get('transaction_nsu');
+      const invoice_slug = url.searchParams.get('slug');
+      if (order_nsu && transaction_nsu && invoice_slug) {
+        try {
+          await confirmWebhook(new Request(url.origin + '/webhook/infinitepay', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ order_nsu, transaction_nsu, invoice_slug }),
+          }), env);
+        } catch (error) {
+          console.error('InfinitePay return verification failed:', error.message);
+        }
+      }
+      return Response.redirect('https://manedeliveryapp.com.br/mane', 303);
+    }
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ service: 'mane-delivery-pagamentos', status: 'online', livePaymentsEnabled: env.INFINITEPAY_ENABLE_CHECKOUT === 'true' });
     }
