@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {hashId,verifyLegacyOrderCart} from './legacy-cart.mjs';
+const pid='skuA', productId=hashId(pid);
+const restaurant={id:'store',deliveryFees:{'Monte Verde':7}};
+const catalog=[{id:'doc',productId:pid,restaurantId:'store',name:'Refrigerante',price:12,extras:[]}];
+const item={productId,quantity:2,basePrice:12,extras:[],extrasPrice:0,unitPrice:12,totalPrice:24};
+const order={restaurantId:'store',items:[item],itemCount:2,subtotal:24,discount:0,total:31,deliveryFee:7,trustedNeighborhood:'Monte Verde'};
+const calculate=(patch={})=>verifyLegacyOrderCart({...order,...patch},restaurant,catalog);
+test('correct authenticated catalog value',()=>assert.equal(calculate().amountCents,3100));
+test('blocks forged order total',()=>assert.throws(()=>calculate({total:1}),/order_total_mismatch/));
+test('blocks changed price',()=>assert.throws(()=>calculate({items:[{...item,unitPrice:1}]}),/cart_price_mismatch/));
+test('blocks delivery area not in schedule',()=>assert.throws(()=>calculate({trustedNeighborhood:'Centro'}),/unsupported_delivery_area/));
+test('blocks discounts until backend support',()=>assert.throws(()=>calculate({discount:5}),/discount_not_supported/));
+test('blocks fake extras',()=>assert.throws(()=>calculate({items:[{...item,extras:[{id:1,name:'fake',price:0}]}]}),/unknown_extra/));
+test('blocks missing catalog product',()=>assert.throws(()=>calculate({items:[{...item,productId:123456}]}),/missing_or_unavailable_product/));
