@@ -52,3 +52,8 @@ export function linkRequest({ merchant, orderNsu, items, origin, now = Date.now(
   // until the merchant accepts this risk and operational reconciliation is ready.
   return { payload, headers };
 }
+
+// Handle-only links may accept multiple payments and never expire on the provider.
+// A separate global switch is required before using them with real money.
+export const merchantChargeAllowed = (merchant, allowHandleOnly) =>
+  !!merchant && (!!merchant.apiKey || allowHandleOnly === 'true');
