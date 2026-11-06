@@ -176,6 +176,7 @@ service cloud.firestore {
         ]) &&
         resource.data.customerId == request.auth.uid &&
         resource.data.paymentMethod == 'Pix' &&
+        resource.data.get('paymentProvider', '') != 'infinitepay' &&
         resource.data.status == 'Aguardando pagamento' &&
         request.resource.data.status ==
           'Aguardando confirmação do Pix' &&
@@ -392,10 +393,23 @@ service cloud.firestore {
               'pixPaymentConfirmedAt',
               'updatedAt'
             ]) &&
+          (
+            resource.data.get('paymentProvider', '') != 'infinitepay' ||
+            (
+              request.resource.data.paymentStatus == resource.data.paymentStatus &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pixPaymentConfirmedAt'])
+            )
+          ) &&
           validOrderTransition()
         );
 
       allow delete: if isAdmin();
+    }
+
+    // Cobranças InfinitePay são registros financeiros exclusivos do backend.
+    // O servidor usa uma conta de serviço com permissões mínimas.
+    match /infinitepay_payments/{paymentId} {
+      allow read, write: if false;
     }
 
     // =========================================================
