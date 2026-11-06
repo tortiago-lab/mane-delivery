@@ -14,7 +14,8 @@ const toCents = value => {
 };
 export const hashId = value => {
  let h=0;
- for(const c of String(value)) h=0x1fffffff & (h*31+c.charCodeAt(0));
+ const str=String(value);
+ for(let i=0;i<str.length;i++) h=0x1fffffff & (h*31+str.charCodeAt(i));
  return h;
 };
 const norm = v=>String(v??'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
