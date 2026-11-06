@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -19,6 +23,12 @@ const Color _textColor = Color(0xFF1B1B1B);
 const Color _mutedColor = Color(0xFF74777C);
 const Color _borderColor = Color(0xFFE8E8E8);
 const Color _successColor = Color(0xFF218C4A);
+
+// Feature OFF by default on existing builds. Configure only after Worker is live.
+const String _infinitePayWorkerUrl = String.fromEnvironment(
+  'INFINITEPAY_WORKER_URL',
+  defaultValue: '',
+);
 
 enum CheckoutResult { canceled, submitted }
 
@@ -72,6 +82,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _profileComplete = false;
   bool _addressFromProfile = false;
   bool _couponApplied = false;
+  bool _infinitePayEnabled = false;
   bool _confirmingOrder = false;
   bool _pixFlowActive = false;
 
@@ -87,6 +98,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _loadDeliveryFees();
     _loadCustomerProfile();
     _loadRestaurantWhatsapp();
+    _loadInfinitePayAvailability();
   }
 
   @override
@@ -94,6 +106,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _couponController.dispose();
     _deliveryDescriptionController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInfinitePayAvailability() async {
+    if (_infinitePayWorkerUrl.trim().isEmpty || widget.restaurantId.trim().isEmpty) {
+      return;
+    }
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('restaurantes').doc(widget.restaurantId).get();
+      final data = snapshot.data() ?? <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        _infinitePayEnabled =
+            data['infinitePayEnabled'] == true &&
+            (data['infinitePayHandle']?.toString().trim().isNotEmpty ?? false);
+      });
+    } catch (_) {
+      if (mounted) setState(() => _infinitePayEnabled = false);
+    }
   }
 
   bool get _usesNeighborhoodDeliveryFees => _deliveryFees.isNotEmpty;
@@ -840,6 +871,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return 'Escolher pagamento';
     }
 
+    if (_paymentMethod == 'InfinitePay') {
+      return 'Pagar pela InfinitePay';
+    }
     if (_paymentMethod == 'Pix') {
       return 'Ir para pagamento Pix';
     }
@@ -864,6 +898,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return Icons.account_balance_wallet_outlined;
     }
 
+    if (_paymentMethod == 'InfinitePay') {
+      return Icons.credit_card_rounded;
+    }
     if (_paymentMethod == 'Pix') {
       return Icons.pix_rounded;
     }
@@ -1009,7 +1046,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return _PaymentMethodSheet(selectedMethod: _paymentMethod);
+        return _PaymentMethodSheet(selectedMethod: _paymentMethod, infinitePayEnabled: _infinitePayEnabled);
       },
     );
 
@@ -1028,6 +1065,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // No Pix, um único toque na opção já inicia o fluxo completo.
     // Não fazemos uma chamada recursiva para _confirmOrder, evitando que o
     // usuário precise selecionar Pix novamente.
+    if (selectedMethod == 'InfinitePay' && mounted) {
+      await Future<void>.delayed(Duration.zero);
+      if (!mounted) return;
+      await _startInfinitePayFlow();
+      return;
+    }
     if (selectedMethod == 'Pix' && mounted) {
       await Future<void>.delayed(Duration.zero);
 
@@ -1165,6 +1208,69 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return order;
   }
 
+  Future<void> _startInfinitePayFlow() async {
+    if (!mounted || _confirmingOrder || _pixFlowActive || !_infinitePayEnabled ||
+        _infinitePayWorkerUrl.isEmpty) return;
+
+    if (!await _requireCompleteProfile() || !mounted) return;
+    if (!_hasAddress || !await _ensureDeliveryFeeSelected() || !mounted) return;
+
+    setState(() => _confirmingOrder = true);
+    try {
+      // Keep the same pending order on retries; never create a new checkout
+      // from a price chosen by the browser.
+      final order = _createPendingPixOrder();
+      await FirebaseOrderService.createOrder(
+        orderId: order.id,
+        restaurantId: widget.restaurantId,
+        restaurantName: order.restaurantName,
+        items: widget.items,
+        itemCount: widget.itemCount,
+        subtotal: widget.subtotal,
+        deliveryFee: _effectiveDeliveryFee,
+        discount: _discount,
+        total: order.total,
+        paymentMethod: 'Pix',
+        deliveryAddress: order.deliveryAddress,
+        deliveryDescription: _deliveryDescriptionController.text.trim(),
+        createdAt: order.createdAt,
+      );
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw StateError('Cliente sem autenticação.');
+      final token = await user.getIdToken(true);
+      if (token == null || token.isEmpty) throw StateError('Não foi possível autenticar a compra.');
+      final uri = Uri.parse(_infinitePayWorkerUrl).resolve('/checkout');
+      final response = await http.post(
+        uri,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'orderId': order.id.replaceAll('#', '')}),
+      ).timeout(const Duration(seconds: 25));
+      final payload = jsonDecode(response.body);
+      if (response.statusCode != 200 || payload is! Map || payload['checkoutUrl'] is! String) {
+        throw StateError('Não foi possível iniciar a cobrança segura (HTTP ${response.statusCode}).');
+      }
+      final checkout = Uri.tryParse(payload['checkoutUrl'] as String);
+      if (checkout == null || checkout.scheme != 'https') {
+        throw StateError('A InfinitePay retornou um link inválido.');
+      }
+      final opened = await launchUrl(checkout, webOnlyWindowName: '_self');
+      if (!opened) throw StateError('O navegador não abriu a InfinitePay.');
+    } catch (error) {
+      if (mounted) {
+        _showMessage(
+          'Não foi possível iniciar o pagamento pela InfinitePay. '
+          'O pedido não foi marcado como pago. Tente novamente. $error',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _confirmingOrder = false);
+    }
+  }
+
   Future<void> _startPixFlow() async {
     if (_confirmingOrder || _pixFlowActive || !mounted) {
       return;
@@ -1235,6 +1341,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
+      if (_paymentMethod == 'InfinitePay') {
+        await _startInfinitePayFlow();
+        return;
+      }
       if (_paymentMethod == 'Pix') {
         await _startPixFlow();
         return;
@@ -2498,8 +2608,9 @@ class _AddressData {
 
 class _PaymentMethodSheet extends StatelessWidget {
   final String? selectedMethod;
+  final bool infinitePayEnabled;
 
-  const _PaymentMethodSheet({required this.selectedMethod});
+  const _PaymentMethodSheet({required this.selectedMethod, required this.infinitePayEnabled});
 
   @override
   Widget build(BuildContext context) {
@@ -2548,6 +2659,15 @@ class _PaymentMethodSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 17),
+                  if (infinitePayEnabled) ...[
+                    _buildOption(
+                      context: context,
+                      icon: Icons.credit_card_rounded,
+                      title: 'InfinitePay',
+                      subtitle: 'Pix ou cartão com confirmação automática',
+                    ),
+                    const SizedBox(height: 9),
+                  ],
                   _buildOption(
                     context: context,
                     icon: Icons.pix_rounded,
