@@ -529,9 +529,21 @@ service cloud.firestore {
 
       allow read: if true;
 
-      allow create, update, delete: if
-        isAdmin() ||
-        managesRestaurant(restaurantId);
+      // A tag solicitada é editável pela loja, mas a ativação financeira
+      // e a identidade verificada do recebedor pertencem ao admin.
+      allow create: if isAdmin() ||
+        (managesRestaurant(restaurantId) &&
+         request.resource.data.get('infinitePayEnabled', false) == false &&
+         !request.resource.data.keys().hasAny(['infinitePayVerifiedHandle']));
+
+      allow update: if isAdmin() ||
+        (managesRestaurant(restaurantId) &&
+         request.resource.data.get('infinitePayEnabled', false) ==
+           resource.data.get('infinitePayEnabled', false) &&
+         request.resource.data.get('infinitePayVerifiedHandle', '') ==
+           resource.data.get('infinitePayVerifiedHandle', ''));
+
+      allow delete: if isAdmin() || managesRestaurant(restaurantId);
     }
 
     // =========================================================
