@@ -81,7 +81,7 @@ export async function startCheckout(request,env){
   const doc=await readDoc(env,token,`pedidos/${orderId}`);
   const order=decode(doc);
   if(!order||order.customerId!==user)return result({error:'order_not_owned'},403);
-  if(order.paymentMethod!=='Pix'||order.paymentStatus!=='Aguardando pagamento'||order.status!=='Aguardando pagamento')return result({error:'order_not_pending'},409);
+  if(order.paymentMethod!=='InfinitePay'||order.paymentStatus!=='Aguardando pagamento'||order.status!=='Aguardando pagamento')return result({error:'order_not_pending'},409);
   if(!requiredID(order.restaurantId))return result({error:'invalid_restaurant'},409);
   const restaurantDoc=await readDoc(env,token,`restaurantes/${order.restaurantId}`);
   const restaurant=decode(restaurantDoc);
