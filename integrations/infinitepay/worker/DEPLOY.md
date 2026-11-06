@@ -1,98 +1,127 @@
-# Deploy controlado — Mané Delivery / InfinitePay
+# InfinitePay + Mané Delivery — deploy controlado
 
-## Situação atual
-Este Worker **AINDA NÃO DEVE RECEBER PAGAMENTOS REAIS**. O objetivo do
-primeiro deploy é confirmar que a infraestrutura consegue executar o Worker.
-O endpoint `POST /checkout` retorna **503**, intencionalmente.
+> **Situação:** o backend e o checkout Flutter estão implementados na branch
+> `feature/infinitepay-confirmacao-segura`, mas pagamentos ficam **desativados
+> por padrão** e não foram verificados com uma transação real. Mantenha esta
+> branch isolada de `main` até validar o projeto de ponta a ponta.
 
-O webhook contém uma verificação preliminar com a API InfinitePay,
-mas ainda faltam criação autorizada de tentativas, preços de extras,
-validação de conta recebedora, tratamento de estorno e
-garantias completas de idempotência.
+## 1. Worker existente na sua conta
 
-## Código no GitHub
-- Repositório privado: `tortiago-lab/mane-delivery`
-- Branch: `feature/infinitepay-confirmacao-segura`
-- Pasta do Worker: `integrations/infinitepay/worker`
-- **Não faça merge em main** antes de finalizar a integração.
+O Worker `mane-delivery-pagamentos` deve existir na conta Cloudflare.
+O Worker antigo de notificações **não deve ser editado**.
 
-## Deploy inicial pelo terminal do seu computador
-1. Instale Node.js 22+ e Git.
-2. Abra terminal e execute:
-
-```sh
+```bash
 git clone -b feature/infinitepay-confirmacao-segura https://github.com/tortiago-lab/mane-delivery.git
 cd mane-delivery/integrations/infinitepay/worker
 npm install
 npx wrangler login
 ```
 
-3. No `wrangler.toml`, substitua `CONFIGURE_FIREBASE_PROJECT_ID`
-   pelo **Project ID** exato do Firebase. Não altere o projeto Firebase
-   nem a versão publicada do app.
+No `wrangler.toml`, informe o `FIREBASE_PROJECT_ID` correto, mantendo
+`name = "mane-delivery-pagamentos"`. Faça deploy de infraestrutura
+sem credenciais financeiras:
 
-4. Antes de dar acesso real ao Firestore, publicar apenas o /health
-   sem cadastrar `FIREBASE_SERVICE_ACCOUNT_JSON`:
-
-```sh
+```bash
 npm run deploy
 ```
 
-5. Acesse:
-
-```text
-https://mane-delivery-pagamentos.<seu-subdominio>.workers.dev/health
-```
+Verifique `https://<worker>.<seu-subdominio>.workers.dev/health`.
 
 Resposta esperada:
-
 ```json
 {"service":"mane-delivery-pagamentos","status":"online","livePaymentsEnabled":false}
 ```
 
-**Não execute testes financeiros nem cadastre credenciais de produção agora.**
-É esperado que `POST /checkout` retorne 503.
+## 2. Configuração segura para testes reais — quando autorizar
 
-## Se preferir interface gráfica do Cloudflare
-Workers & Pages → Worker `mane-delivery-pagamentos` →
-Settings → Build → Git repository, se disponível.
-Conecte o repositório privado e selecione a branch de desenvolvimento.
-Defina a raiz do projeto como `integrations/infinitepay/worker`
-(se a interface permitir diretório raiz) e configure a implantação com
-Wrangler; revise se a interface exibida oferece esse fluxo.
-**Não conecte a branch main nem ative deploy automático de produção.**
+A Cloudflare precisa dos seguintes dados (NUNCA no GitHub ou chat):
 
-## Configuração posterior de credenciais
-O Worker usa `FIREBASE_PROJECT_ID` como variável não secreta.
-Para obter acesso ao Firestore, posteriormente teremos que criar
-uma conta de serviço dedicada com as permissões mínimas adequadas e
-armazenar o JSON usando o secret:
+- `FIREBASE_SERVICE_ACCOUNT_JSON` (secret): JSON da conta de serviço
+  **dedicada** ao acesso mínimo ao Firestore do projeto.
+- `INFINITEPAY_MERCHANTS_JSON` (secret): mapa autorizado de restaurantes.
+  Exemplo de **formato fictício**, sem credenciais reais:
 
-```sh
+```json
+{
+  "id-do-restaurante": {
+    "handle": "infinite-tag-sem-cifrao",
+    "apiKey": "inchk_EXEMPLO_NAO_VALIDO",
+    "enabled": true
+  }
+}
+```
+
+As chaves são individuais por estabelecimento. Cada lojista deve
+fornecer a chave por um canal administrativo seguro, e a plataforma
+deve verificar a titularidade da InfiniteTag antes de autorizar a loja.
+O campo `infinitePayHandle` do painel é **somente uma solicitação de
+configuração**, não autorização financeira.
+
+Para gravar secrets pelo terminal (evite arquivos de texto):
+```bash
 npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON
+npx wrangler secret put INFINITEPAY_MERCHANTS_JSON
 ```
 
-**NÃO** cole o JSON no chat, no GitHub, no Flutter ou no wrangler.toml.
-No primeiro deploy esse secret não é necessário para testar /health.
+- `FIREBASE_PROJECT_ID`: variável não secreta em `wrangler.toml`.
+- `ALLOWED_ORIGINS`: variável (lista de origens completas separadas por
+  vírgula; padrão `https://manedeliveryapp.com.br`).
+- `INFINITEPAY_ENABLE_CHECKOUT`: precisa ser explicitamente
+  `"true"` para criar cobranças. **Deixe ausente/desativada enquanto
+  o teste real não tiver sido autorizado e revisado**.
 
-## Checklist obrigatório antes da primeira cobrança
-- [ ] Firebase Auth: verificar ID Token de cada cliente e vínculo do pedido
-- [ ] Gerar a tentativa autorizada no servidor e criar checkout /links
-- [ ] Recalcular produtos, adicionais, grupos de opções, taxas e descontos
-- [ ] Validar InfiniteTag do recebedor e aprovar a loja antes de habilitar
-- [ ] Preservar pedido/tentativa com idempotência mesmo após timeout/reload
-- [ ] Garantir single_payment / validade conforme API Key da conta da loja
-- [ ] Confirmar via payment_check, nunca por redirect ou webhook isolado
-- [ ] Tratar cancelamento, reembolso, repetição e eventos fora de ordem
-- [ ] Bloquear alterações do status financeiro via clientes e painel
-- [ ] Testar o checkout real com pelo menos um restaurante autorizado
-- [ ] Conferir alertas e logs sem vazamento de dados sensíveis
+O Worker exige API Key por loja, porque cria links com
+`single_payment=true` e `valid_until` (20 minutos). Na documentação
+InfinitePay, essas opções não funcionam apenas com InfiniteTag.
 
-## Testes de código (não são testes reais de pagamento)
+## 3. Habilitar UI Flutter SOMENTE na loja autorizada
 
-```sh
-node --test ../verify-payment.test.mjs src/pricing.test.mjs
-node --check src/index.js
+O app Flutter traz a opção de pagamento escondida por padrão.
+Para compilar versão de teste apontando para o Worker:
+
+```bash
+flutter build web --release --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.<subdominio>.workers.dev
 ```
 
-Fonte: https://www.infinitepay.io/checkout-documentacao
+A opção aparece somente para lojas com `infinitePayEnabled: true`
+e `infinitePayHandle` preenchido em `restaurantes/{restaurantId}`.
+**Nunca habilite `infinitePayEnabled` até aprovar as credenciais e
+validar que a InfiniteTag pertence à loja**. As regras Firestore do
+repositório devem ser publicadas **antes** de habilitar pagamentos.
+
+Regras alteradas no código protegem `infinitepay_payments` e impedem
+clientes/restaurantes de alterarem `paymentStatus` de pedidos vinculados
+à InfinitePay. Teste as regras no Firebase Emulator e confira alterações
+antes de publicar. Não substitua regras da produção sem revisar diffs.
+
+## 4. Fluxo
+
+1. Flutter cria o pedido pendente, preservando fluxo legada Pix;
+2. Cliente autenticado chama `POST /checkout` com ID do pedido;
+3. Worker autentica o token Firebase, relê pedido, preços, extras,
+   desconto e frete a partir do Firestore;
+4. Worker valida InfiniteTag contra a lista aprovada no secret;
+5. Registra tentativa única no banco, marca provedor InfinitePay,
+   cria link com API Key e devolve URL ao aplicativo;
+6. Cliente paga no site oficial da InfinitePay;
+7. Webhook informa possível pagamento, e Worker confirma
+   `paid=true`, `success=true` e `amount` em `/payment_check`;
+8. Worker atualiza `paymentStatus` e `status` do pedido no Firestore.
+
+## 5. Limitações e pendências importantes
+
+- O webhook ainda não implementa reconciliação financeira confiável
+  para reembolso, cancelamento, eventos perdidos ou tentativa interrompida
+  entre o pedido e a gravação da URL. **NÃO habilitar recebimentos
+  de produção** antes de completar esse tratamento e validá-lo.
+- A precificação é restritiva: rejeita descontos não aprovados,
+  produtos indefinidos e combinações inconsistentes, em vez de cobrar
+  valor potencialmente errado.
+- A resposta do checkout precisa ser verificada com uma **compra real
+  mínima de R$ 1,00**. A InfinitePay não oferece sandbox.
+- `POST /checkout` retorna 503 até ativar explicitamente o
+  `INFINITEPAY_ENABLE_CHECKOUT`. A configuração inicial é segura.
+- GitHub Actions valida sintaxe do Worker, testes unitários e
+  compilação Flutter. Isso não substitui testes integrados reais.
+
+Fonte oficial: https://www.infinitepay.io/checkout-documentacao
