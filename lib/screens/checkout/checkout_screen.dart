@@ -117,10 +117,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           .collection('restaurantes').doc(widget.restaurantId).get();
       final data = snapshot.data() ?? <String, dynamic>{};
       if (!mounted) return;
+      final handle = data['infinitePayHandle']?.toString().trim() ?? '';
       setState(() {
         _infinitePayEnabled =
             data['infinitePayEnabled'] == true &&
-            (data['infinitePayHandle']?.toString().trim().isNotEmpty ?? false);
+            handle.isNotEmpty &&
+            data['infinitePayVerifiedHandle'] == handle;
       });
     } catch (_) {
       if (mounted) setState(() => _infinitePayEnabled = false);
@@ -1114,10 +1116,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  OrderRecord _createPendingPixOrder() {
+  OrderRecord _createPendingPixOrder({String paymentMethod = 'Pix'}) {
     final existingOrder = _pendingPixOrder;
 
-    if (existingOrder != null) {
+    if (existingOrder != null && existingOrder.paymentMethod == paymentMethod) {
       return existingOrder;
     }
 
@@ -1129,7 +1131,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       id: orderNumber,
       restaurantName: widget.restaurantName,
       total: _total,
-      paymentMethod: 'Pix',
+      paymentMethod: paymentMethod,
       deliveryAddress: _deliveryAddress!,
       createdAt: now,
       status: OrderStatus.awaitingPayment,
@@ -1221,7 +1223,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       // Keep the same pending order on retries; never create a new checkout
       // from a price chosen by the browser.
-      final order = _createPendingPixOrder();
+      final order = _createPendingPixOrder(paymentMethod: 'InfinitePay');
       await FirebaseOrderService.createOrder(
         orderId: order.id,
         restaurantId: widget.restaurantId,
@@ -1232,7 +1234,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         deliveryFee: _effectiveDeliveryFee,
         discount: _discount,
         total: order.total,
-        paymentMethod: 'Pix',
+        paymentMethod: 'InfinitePay',
         deliveryAddress: order.deliveryAddress,
         deliveryDescription: _deliveryDescriptionController.text.trim(),
         createdAt: order.createdAt,
