@@ -25,7 +25,7 @@
     "hosting":  {
                     "predeploy": [
                       "flutter pub get --enforce-lockfile",
-                      "flutter build web",
+                      "node scripts/build-web.mjs",
                       "node scripts/restaurant-previews.mjs"
                     ],
                     "headers": [
