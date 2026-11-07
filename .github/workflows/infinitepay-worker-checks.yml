@@ -36,6 +36,9 @@ jobs:
         run: |
           npm install --ignore-scripts
           npx wrangler deploy --dry-run --outdir /tmp/mane-worker-preview
+      - name: Test webhook payment confirmation with mocked provider and Firestore
+        working-directory: integrations/infinitepay/worker
+        run: node --test src/index.integration.test.mjs
       - name: Validate safe Windows deploy script syntax
         shell: pwsh
         run: |
