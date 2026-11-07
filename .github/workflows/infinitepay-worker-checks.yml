@@ -24,12 +24,13 @@ jobs:
         with:
           node-version: "22"
       - name: Run standalone payment verification and pricing tests
-        run: node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs integrations/infinitepay/worker/src/legacy-cart.test.mjs integrations/infinitepay/worker/src/merchant-config.test.mjs
+        run: node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs integrations/infinitepay/worker/src/legacy-cart.test.mjs integrations/infinitepay/worker/src/merchant-config.test.mjs integrations/infinitepay/worker/src/webhook-event.test.mjs
       - name: Check Cloudflare checkout and legacy cart syntax
         run: |
           node --check integrations/infinitepay/worker/src/checkout.mjs
           node --check integrations/infinitepay/worker/src/legacy-cart.mjs
           node --check integrations/infinitepay/worker/src/merchant-config.mjs
+          node --check integrations/infinitepay/worker/src/webhook-event.mjs
       - name: Bundle Worker without publishing
         working-directory: integrations/infinitepay/worker
         run: |
