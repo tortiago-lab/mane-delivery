@@ -2,6 +2,25 @@
 
 **Situação:** integração preparada apenas em branches de desenvolvimento e NÃO liberada para receber pagamentos reais. O Worker publicado não muda automaticamente quando um arquivo é alterado no GitHub. A versão de produção continua com `INFINITEPAY_ENABLE_CHECKOUT=false`.
 
+## URLs para Checkout Integrado da InfinitePay
+
+- **Site do cliente / domínio de redirecionamento:** `manedeliveryapp.com.br`.
+- **Webhook previsto no Worker:** `https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev/webhook/infinitepay`.
+- **Retorno configurado automaticamente ao criar o link:** `https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev/retorno`.
+- **Verificação de saúde:** `https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev/health`.
+
+A API da InfinitePay aceita `webhook_url` (URL simples) e `webhook: {url, events}` (formato por eventos). Esta integração usa o objeto `webhook` e solicita `paid`, `refunded` e `canceled` no `POST /links`. **Não é preciso cadastrar manualmente a URL do webhook no painel da InfinitePay para cada link;** é enviada pelo Worker junto com a cobrança. O campo do painel pode ficar vazio quando for opcional.
+
+**Atenção:** essas são URLs *previstas pelo código*, não confirmação de que a versão correspondente foi implantada na Cloudflare. Antes do uso, validar `/health`, credenciais do Worker, regras Firestore, conta receptora e um teste real controlado. A implantação existente permanece com `INFINITEPAY_ENABLE_CHECKOUT=false` e `INFINITEPAY_ALLOW_HANDLE_ONLY=false`. A documentação oficial informa que não existe sandbox: criar link pela API gera cobrança real.
+
+No Worker, `POST /webhook/infinitepay` aceita notificações `paid` apenas como gatilho para consultar `/payment_check` e verificar o registro da tentativa no Firestore. Eventos `created`, `settled` e `payment_failed` não confirmam pedidos; `refunded` e `canceled` exigem reconciliação operacional. Mesmo que o navegador retorne com parâmetros de pagamento, ele não pode marcar um pedido como pago.
+
+Executar os testes do evento:
+
+```sh
+node --test integrations/infinitepay/worker/src/webhook-event.test.mjs
+```
+
 ## Arquitetura
 
 - Flutter Web cria um pedido pendente com `paymentMethod: InfinitePay`, valor e itens.
