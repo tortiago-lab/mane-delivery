@@ -53,6 +53,25 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+      - name: Parse Pizza Floripa rollout PowerShell without running it
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path scripts/ativar-pizza-floripa-infinitepay.ps1),
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+      - name: Check Worker rollout defaults are locked
+        run: |
+          grep -Fq 'INFINITEPAY_ENABLE_CHECKOUT = "false"' integrations/infinitepay/worker/wrangler.toml
+          grep -Fq 'INFINITEPAY_ALLOW_HANDLE_ONLY = "false"' integrations/infinitepay/worker/wrangler.toml
+          grep -Fq 'INFINITEPAY_ENABLED_RESTAURANTS = ""' integrations/infinitepay/worker/wrangler.toml
       - name: Check Cloudflare Worker entrypoint JavaScript syntax
         run: node --check integrations/infinitepay/worker/src/index.js
       - name: Check Cloudflare Worker pricing JavaScript syntax
