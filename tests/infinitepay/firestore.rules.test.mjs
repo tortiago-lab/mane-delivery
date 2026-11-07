@@ -2,7 +2,12 @@ import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, setDoc, getDoc, updateDoc, deleteDoc } from '@firebase/firestore';
+// O RulesTestContext retorna o SDK Firestore compat do ambiente de testes.
+const doc = (firestore, ...segments) => firestore.doc(segments.join('/'));
+const setDoc = (reference, data) => reference.set(data);
+const getDoc = reference => reference.get();
+const updateDoc = (reference, data) => reference.update(data);
+const deleteDoc = reference => reference.delete();
 
 const firestoreRules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
 const projectId = 'demo-mane-infinitepay';
@@ -37,7 +42,8 @@ const orderPayload = (id, paymentMethod = 'InfinitePay') => {
   };
 };
 const seed = async (id, data) => {
-  await env.withSecurityRulesDisabled(async ({ firestore }) => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
     await setDoc(doc(firestore, 'pedidos', id), data);
   });
 };
@@ -47,21 +53,15 @@ before(async () => {
     projectId,
     firestore: { host: '127.0.0.1', port: 8086, rules: firestoreRules },
   });
-  const inspectedDb = env.authenticatedContext(uidCustomer).firestore();
-  console.log('DIAGNOSTICO SDK FIRESTORE:', {
-    type: inspectedDb?.constructor?.name,
-    proto: Object.getOwnPropertyNames(Object.getPrototypeOf(inspectedDb ?? {})).slice(0, 40),
-    keys: Object.keys(inspectedDb ?? {}).slice(0, 40),
-    doc: typeof inspectedDb?.doc,
-    then: typeof inspectedDb?.then,
-  });
+
 });
 after(async () => {
   if (env) await env.cleanup();
 });
 beforeEach(async () => {
   await env.clearFirestore();
-  await env.withSecurityRulesDisabled(async ({ firestore }) => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
     await setDoc(doc(firestore, 'restaurant_users', uidMerchant),
       { role: 'restaurant', restaurantId });
     await setDoc(doc(firestore, 'admin_users', uidAdmin),
@@ -181,7 +181,8 @@ test('admin controla ativacao financeira da InfinitePay', async () => {
 });
 
 test('registros de cobranca privada negam acesso a cliente, lojista e admin SDK cliente', async () => {
-  await env.withSecurityRulesDisabled(async ({ firestore }) => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore();
     await setDoc(doc(firestore, 'infinitepay_payments', 'cobranca-teste'),
       { amountCents: 3000, status: 'pending' });
   });
