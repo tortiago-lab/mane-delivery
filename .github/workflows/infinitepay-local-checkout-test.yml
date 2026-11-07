@@ -24,10 +24,16 @@ jobs:
           node-version: "22"
       - name: Check installer syntax
         run: node --check scripts/instalar-infinitepay-checkout.mjs
-      - name: Verify patch anchors against original checkout without writing
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+      - name: Fetch Flutter dependencies
+        run: flutter pub get
+      - name: Verify patch against baseline, analyze and compile (no deploy)
         run: |
           git show origin/codex/taxas-por-bairro:lib/screens/checkout/checkout_screen.dart > lib/screens/checkout/checkout_screen.dart
           git show origin/codex/taxas-por-bairro:lib/services/firebase_order_service.dart > lib/services/firebase_order_service.dart
           node scripts/instalar-infinitepay-checkout.mjs --dry-run
-          test -f lib/screens/checkout/checkout_screen.dart
-          test -f lib/services/firebase_order_service.dart
+          node scripts/instalar-infinitepay-checkout.mjs
