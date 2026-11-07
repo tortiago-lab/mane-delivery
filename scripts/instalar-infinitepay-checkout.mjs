@@ -35,7 +35,8 @@ a=one(a,'enum CheckoutResult',normal(between(canonical,'// Feature OFF by defaul
 a=one(a,'  bool _confirmingOrder = false;','  bool _infinitePayEnabled = false;'+nl+'  bool _confirmingOrder = false;','estado');
 a=one(a,'    _loadRestaurantWhatsapp();','    _loadRestaurantWhatsapp();'+nl+'    _loadInfinitePayAvailability();','inicio');
 const loadFeature=between(canonical,'  Future<void> _loadInfinitePayAvailability() async {','  bool get _usesNeighborhoodDeliveryFees','disponibilidade');
-a=one(a,'  @override'+nl+'  void dispose() {',normal(loadFeature)+'  @override'+nl+'  void dispose() {','leitura restaurante');
+a=inSection(a,'class _CheckoutScreenState extends State<CheckoutScreen> {','  bool get _usesNeighborhoodDeliveryFees',
+ '  @override'+nl+'  void dispose() {',normal(loadFeature)+'  @override'+nl+'  void dispose() {','leitura restaurante');
 a=one(a,'_PaymentMethodSheet(selectedMethod: _paymentMethod)','_PaymentMethodSheet(selectedMethod: _paymentMethod, infinitePayEnabled: _infinitePayEnabled)','modal');
 const selectFeature=between(canonical,"    if (selectedMethod == 'InfinitePay' && mounted) {","    if (selectedMethod == 'Pix' && mounted) {",'selecao');
 a=inSection(a,'  Future<void> _openPaymentMethods() async {','  void _applyCoupon() {',
