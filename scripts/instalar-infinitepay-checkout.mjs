@@ -90,6 +90,10 @@ if(b.includes('final paymentWithPix = _isPix(paymentMethod);')){
 }else if(!b.includes('final paymentPendingOnline = _requiresOnlinePayment(paymentMethod);')){
  throw Error('Criacao de pedido diferente do esperado.');
 }
+if(process.argv.includes('--dry-run')){
+ console.log('Previa OK: todos os pontos de integracao foram encontrados; nenhum arquivo alterado.');
+ process.exit(0);
+}
 const stamp=new Date().toISOString().replace(/[^0-9]/g,'').slice(0,14);
 const copies=[[checkout,original,a],[service,originalService,b]].map(([file,old,next])=>({file,old,next,backup:file+'.backup-infinitepay-'+stamp}));
 for(const x of copies)fs.copyFileSync(x.file,x.backup);
