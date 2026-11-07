@@ -11,4 +11,7 @@ INFINITEPAY_ENABLE_CHECKOUT = "false"
 # Handle-only links lack provider-side expiry and one-time payment safeguards.
 # Explicit review and approval required before changing this switch.
 INFINITEPAY_ALLOW_HANDLE_ONLY = "false"
+# Vazio por padrao: nenhum restaurante pode cobrar, mesmo que o toggle global mude.
+# Preencher com "pizza-floripa" somente apos a aprovacao financeira e os testes.
+INFINITEPAY_ENABLED_RESTAURANTS = ""
 ALLOWED_ORIGINS = "https://manedeliveryapp.com.br"
