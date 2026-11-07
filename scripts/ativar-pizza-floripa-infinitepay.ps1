@@ -222,6 +222,7 @@ catch {
             $atWorker = $true
             UpdateReleaseFlag $toml 'INFINITEPAY_ENABLE_CHECKOUT' 'false'
             UpdateReleaseFlag $toml 'INFINITEPAY_ENABLED_RESTAURANTS' ''
+            UpdateReleaseFlag $toml 'ALLOWED_ORIGINS' 'https://manedeliveryapp.com.br'
             WorkerDeploy 'ROLLBACK EMERGENCIAL: cobranças OFF'
             Write-Host 'Cobranças desativadas apos erro. Confirme no /health.' -ForegroundColor Yellow
         } catch {
