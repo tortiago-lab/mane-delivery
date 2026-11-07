@@ -158,6 +158,20 @@ try {
     Pop-Location
     $atWorker = $false
 
+    # Nao expor a forma de pagamento ao publico sem primeiro comprovar
+    # o circuito real: link, recebimento e confirmacao no Firestore.
+    Write-Host ''
+    Write-Host 'TESTE REAL OBRIGATORIO ANTES DE PUBLICAR O CARDAPIO.' -ForegroundColor Yellow
+    Write-Host 'Em OUTRO terminal, execute dentro do projeto:'
+    Write-Host 'flutter run -d chrome --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev'
+    Write-Host 'Crie um pedido na Pizza Floripa, pague um valor real e confirme:'
+    Write-Host '1. Pagamento recebido na conta InfinitePay que deve receber pela Pizza Floripa.'
+    Write-Host '2. Firestore pedidos/<ID>: paymentStatus=Pago e status=Confirmado.'
+    Write-Host '3. O valor e o restaurante batem exatamente com o pedido feito.'
+    $confirmed = Read-Host 'Se tudo foi confirmado, digite PAGAMENTO-CONFIRMADO-PIZZA. ENTER ou qualquer outra resposta cancela e pausa o Worker'
+    if ($confirmed -cne 'PAGAMENTO-CONFIRMADO-PIZZA') {
+        throw 'Teste real nao confirmado. O Worker sera desligado para seguranca.'
+    }
     $env:INFINITEPAY_WORKER_URL = $workerUrl
     RunChecked 'PUBLICAR cardapio do Mané Delivery com checkout InfinitePay' {
         & firebase deploy --only hosting:cliente --project $project
