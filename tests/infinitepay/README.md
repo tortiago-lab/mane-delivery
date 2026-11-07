@@ -16,7 +16,7 @@ No PowerShell:
 ```powershell
 cd C:\Users\tiago\Projetos\mane_delivery_v2
 git fetch origin
-git restore --source=origin/feature/infinitepay-checkout-instalacao-segura-20261107 --worktree -- tests/infinitepay
+git restore --source=origin/feature/infinitepay-checkout-instalacao-segura-20261107 --worktree -- tests/infinitepay firebase.emulator.infinitepay.json
 npm install --prefix .\tests\infinitepay --no-audit --no-fund
 npm run test:rules --prefix .\tests\infinitepay
 ```
@@ -27,7 +27,7 @@ Firestore utilizada no computador é `127.0.0.1:8086`. Se já estiver ocupada,
 encerre o outro processo antes de executar novamente.
 
 **Não execute** `git checkout`, `git reset --hard` ou `firebase deploy` neste
-procedimento. O `git restore` acima atua somente em `tests/infinitepay`.
+procedimento. O `git restore` acima atua somente em `tests/infinitepay` e no arquivo isolado `firebase.emulator.infinitepay.json`.
 
 ## O que é testado
 
