@@ -6,6 +6,14 @@ on:
       - "firestore.rules"
       - "tests/infinitepay/**"
       - ".github/workflows/infinitepay-firestore-emulator.yml"
+  push:
+    branches:
+      - feature/infinitepay-checkout-instalacao-segura-20261107
+    paths:
+      - "firestore.rules"
+      - "tests/infinitepay/**"
+      - "firebase.emulator.infinitepay.json"
+      - ".github/workflows/infinitepay-firestore-emulator.yml"
   workflow_dispatch:
 
 permissions:
