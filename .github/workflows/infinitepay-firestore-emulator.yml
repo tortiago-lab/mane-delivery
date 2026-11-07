@@ -26,5 +26,7 @@ jobs:
           java-version: "21"
       - name: Install isolated emulator test dependencies
         run: npm install --prefix tests/infinitepay --no-audit --no-fund
+      - name: Inspect resolved Firestore SDK dependency versions
+        run: npm ls --prefix tests/infinitepay firebase @firebase/firestore @firebase/rules-unit-testing --all || true
       - name: Run security tests against local Firestore emulator only
         run: npm run test:rules --prefix tests/infinitepay
