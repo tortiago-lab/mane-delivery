@@ -29,14 +29,38 @@ function MustContain([string]$file, [string]$pattern, [string]$message) {
     }
 }
 function UpdateReleaseFlag([string]$file, [string]$name, [string]$value) {
+    if (!(Test-Path -LiteralPath $file)) { throw "Arquivo wrangler.toml nao encontrado: $file" }
+    # Evita regex em arquivo inteiro: git no Windows pode usar CRLF ou LF.
+    # Cada variavel de ambiente deve existir UMA unica vez como linha normal.
     $utf8 = New-Object System.Text.UTF8Encoding($false)
-    $body = [IO.File]::ReadAllText($file)
-    # Aceita tanto LF (GitHub) quanto CRLF (git worktree no Windows).
-    $pattern = '(?m)^' + [regex]::Escape($name) + '[ \t]*=[ \t]*"[^"]*"[ \t]*\r?$'
-    if (![regex]::IsMatch($body, $pattern)) { throw "Variavel $name nao foi encontrada em wrangler.toml." }
-    $body = [regex]::Replace($body, $pattern, ($name + ' = "' + $value + '"'))
-    [IO.File]::WriteAllText($file, $body, $utf8)
+    $lines = [IO.File]::ReadAllLines($file)
+    $found = 0
+    for ($i = 0; $i -lt $lines.Length; $i++) {
+        $line = $lines[$i].Trim().TrimStart([char]0xFEFF)
+        if ($line.StartsWith($name + ' ', [StringComparison]::Ordinal) -or
+            $line.StartsWith($name + '=', [StringComparison]::Ordinal)) {
+            $parts = $line.Split('=', 2)
+            if ($parts.Length -ne 2 -or $parts[0].Trim() -cne $name) {
+                throw "Formato inesperado de $name em $file (linha $($i+1))."
+            }
+            if ($parts[1].Trim() -notmatch '^"[^"]*"$') {
+                throw "Valor inesperado de $name em $file (linha $($i+1))."
+            }
+            $lines[$i] = $name + ' = "' + $value + '"'
+            $found++
+        }
+    }
+    if ($found -ne 1) {
+        $present = ($lines | Where-Object { $_ -like '*INFINITEPAY*' -or $_ -like '*ALLOWED_ORIGINS*' }) -join '; '
+        throw "Variavel $name encontrada $found vezes em wrangler.toml. Configuracao: $present"
+    }
+    [IO.File]::WriteAllLines($file, $lines, $utf8)
+    $check = [IO.File]::ReadAllText($file)
+    if (!$check.Contains($name + ' = "' + $value + '"')) {
+        throw "Nao foi possivel verificar a gravacao de $name em wrangler.toml."
+    }
 }
+
 function WorkerDeploy([string]$title) {
     Write-Host "==> $title" -ForegroundColor Cyan
     & npx.cmd --no-install wrangler deploy
