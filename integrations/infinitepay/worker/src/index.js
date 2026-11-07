@@ -1,4 +1,5 @@
 import { startCheckout } from './checkout.mjs';
+import { classifyInfinitePayNotification } from './webhook-event.mjs';
 import { importPKCS8, SignJWT } from 'jose';
 
 const INFINITEPAY_API = 'https://api.checkout.infinitepay.io';
@@ -114,20 +115,18 @@ async function confirmWebhook(request, env) {
   if (bytes.length > 10000) return json({ error: 'payload_too_large' }, 413);
   let event;
   try { event = JSON.parse(bytes); } catch { return json({ error: 'bad_json' }, 400); }
-  if (!event || typeof event !== 'object') return json({ error: 'bad_event' }, 400);
-  // Never treat refunds/cancellations as paid. Their handling must be
-  // reconciled separately before production rollout.
-  const eventType = event.event || event.type || event.status;
-  if (eventType === 'refunded' || eventType === 'canceled') {
+  const notification = classifyInfinitePayNotification(event);
+  if (notification.kind === 'invalid') {
+    return json({ error: notification.reason }, 400);
+  }
+  if (notification.kind === 'reconcile') {
+    // Refund/cancellation reconciliation is intentionally not automated.
     return json({ acknowledged: true, requiresReconciliation: true });
   }
-  const orderNsu = event.order_nsu;
-  const transactionNsu = event.transaction_nsu;
-  const slug = event.invoice_slug;
-  if (![orderNsu, transactionNsu, slug].every(v => typeof v === 'string' && v.length > 0 && v.length < 256)) {
-    return json({ error: 'missing_identifiers' }, 400);
+  if (notification.kind === 'ignored') {
+    return json({ acknowledged: true, ignored: true });
   }
-  if (!/^[a-zA-Z0-9_-]{1,200}$/.test(orderNsu)) return json({ error: 'invalid_order_id' }, 400);
+  const { orderNsu, transactionNsu, slug } = notification;
   const accessToken = await firestoreAccessToken(env);
   // Only pre-created, server-authorized payment attempts may be confirmed.
   const attempt = await getDocument(`infinitepay_payments/${encodeURIComponent(orderNsu)}`, env, accessToken);
