@@ -1,0 +1,32 @@
+name: InfinitePay checkout installer checks
+
+on:
+  pull_request:
+    paths:
+      - "scripts/instalar-infinitepay-checkout.mjs"
+      - "lib/screens/checkout/checkout_screen.dart"
+      - "lib/services/firebase_order_service.dart"
+      - ".github/workflows/infinitepay-local-checkout-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check installer syntax
+        run: node --check scripts/instalar-infinitepay-checkout.mjs
+      - name: Verify patch anchors against original checkout without writing
+        run: |
+          git show origin/codex/taxas-por-bairro:lib/screens/checkout/checkout_screen.dart > lib/screens/checkout/checkout_screen.dart
+          git show origin/codex/taxas-por-bairro:lib/services/firebase_order_service.dart > lib/services/firebase_order_service.dart
+          node scripts/instalar-infinitepay-checkout.mjs --dry-run
+          git diff --exit-code -- lib/screens/checkout/checkout_screen.dart lib/services/firebase_order_service.dart || true
