@@ -31,7 +31,8 @@ function MustContain([string]$file, [string]$pattern, [string]$message) {
 function UpdateReleaseFlag([string]$file, [string]$name, [string]$value) {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $body = [IO.File]::ReadAllText($file)
-    $pattern = '(?m)^' + [regex]::Escape($name) + '[ \t]*=[ \t]*"[^"]*"[ \t]*$'
+    # Aceita tanto LF (GitHub) quanto CRLF (git worktree no Windows).
+    $pattern = '(?m)^' + [regex]::Escape($name) + '[ \t]*=[ \t]*"[^"]*"[ \t]*\r?$'
     if (![regex]::IsMatch($body, $pattern)) { throw "Variavel $name nao foi encontrada em wrangler.toml." }
     $body = [regex]::Replace($body, $pattern, ($name + ' = "' + $value + '"'))
     [IO.File]::WriteAllText($file, $body, $utf8)
