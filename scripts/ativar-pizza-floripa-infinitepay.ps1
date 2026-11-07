@@ -170,6 +170,8 @@ try {
     $atWorker = $true
     UpdateReleaseFlag $toml 'INFINITEPAY_ENABLE_CHECKOUT' 'true'
     UpdateReleaseFlag $toml 'INFINITEPAY_ENABLED_RESTAURANTS' $restaurant
+    # Permitir APENAS a porta fixa do Flutter durante o teste, e revogar antes de publicar.
+    UpdateReleaseFlag $toml 'ALLOWED_ORIGINS' 'https://manedeliveryapp.com.br,http://localhost:54000,http://127.0.0.1:54000'
     # Prepare o rollback antes da chamada; um deploy pode publicar parcialmente e retornar erro.
     $workerPublished = $true
     WorkerDeploy 'PUBLICAR Worker com pagamentos apenas para pizza-floripa'
@@ -185,7 +187,7 @@ try {
     Write-Host ''
     Write-Host 'TESTE REAL OBRIGATORIO ANTES DE PUBLICAR O CARDAPIO.' -ForegroundColor Yellow
     Write-Host 'Em OUTRO terminal, execute dentro do projeto:'
-    Write-Host 'flutter run -d chrome --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev'
+    Write-Host 'flutter run -d chrome --web-port 54000 --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev'
     Write-Host 'Crie um pedido na Pizza Floripa, pague um valor real e confirme:'
     Write-Host '1. Pagamento recebido na conta InfinitePay que deve receber pela Pizza Floripa.'
     Write-Host '2. Firestore pedidos/<ID>: paymentStatus=Pago e status=Confirmado.'
@@ -194,6 +196,13 @@ try {
     if ($confirmed -cne 'PAGAMENTO-CONFIRMADO-PIZZA') {
         throw 'Teste real nao confirmado. O Worker sera desligado para seguranca.'
     }
+    # Reverter permissao de CORS do teste antes de qualquer publicacao do site.
+    Push-Location $workerDir
+    $atWorker = $true
+    UpdateReleaseFlag $toml 'ALLOWED_ORIGINS' 'https://manedeliveryapp.com.br'
+    WorkerDeploy 'Remover acesso localhost do Worker antes do lancamento'
+    Pop-Location
+    $atWorker = $false
     $env:INFINITEPAY_WORKER_URL = $workerUrl
     RunChecked 'PUBLICAR cardapio do Mané Delivery com checkout InfinitePay' {
         & firebase deploy --only hosting:cliente --project $project
