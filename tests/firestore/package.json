@@ -1,0 +1,12 @@
+{
+  "name": "mane-delivery-firestore-security-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test infinitepay.rules.test.mjs"
+  },
+  "dependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^11.10.0"
+  }
+}
