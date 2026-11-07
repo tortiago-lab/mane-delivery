@@ -1,6 +1,6 @@
-# Mané Delivery — InfinitePay (preparado em branch, NÃO publicado)
+# Mané Delivery — InfinitePay (código integrado, sem publicação automática)
 
-Este módulo prepara o checkout integrado com confirmação de pagamento, separado do Worker de notificações e do Pix manual. A integração está **DESATIVADA** para dinheiro real no Worker em produção e ainda precisa de testes integrados/reconciliação.
+O checkout, as regras e o Worker foram integrados ao código do projeto. Veja **[PRONTO-PARA-PUBLICAR.md](PRONTO-PARA-PUBLICAR.md)** para o roteiro atual. A configuração versionada mantém cobranças desativadas; o estado de produção precisa ser confirmado na Cloudflare. Testes locais não comprovam recebimento real.
 
 ## Cadastro simplificado de restaurantes
 
@@ -32,4 +32,4 @@ Veja o guia atualizado **[worker/DEPLOY.md](worker/DEPLOY.md)**, com variáveis,
 node --test integrations/infinitepay/verify-payment.test.mjs integrations/infinitepay/worker/src/pricing.test.mjs integrations/infinitepay/worker/src/legacy-cart.test.mjs integrations/infinitepay/worker/src/merchant-config.test.mjs
 ```
 
-As branches **não são a aplicação instalada**. O app local em `mane_delivery_v2` tem mudanças próprias: não substituir checkout, `firestore.rules` ou `firebase.json` sem merge e revisão. A InfinitePay não tem sandbox; cobranças de teste são reais. Não habilitar cobranças reais antes de testes de ponta a ponta e estratégia de estornos/reconciliação.
+Código no GitHub **não é publicação no Firebase ou Cloudflare**. O app local em `mane_delivery_v2` tem mudanças próprias: não substituir checkout, `firestore.rules` ou `firebase.json` sem merge e revisão. A InfinitePay não tem sandbox; cobranças de teste são reais. Não habilitar cobranças reais antes de testes de ponta a ponta e estratégia de estornos/reconciliação.

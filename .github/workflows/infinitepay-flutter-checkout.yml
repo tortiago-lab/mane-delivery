@@ -5,6 +5,11 @@ on:
     paths:
       - 'lib/screens/checkout/checkout_screen.dart'
       - 'lib/services/firebase_order_service.dart'
+      - 'lib/widgets/checkout/**'
+      - 'test/payment_method_sheet_test.dart'
+      - 'scripts/build-web.mjs'
+      - 'scripts/infinitepay-build-config*'
+      - 'firebase.json'
       - '.github/workflows/infinitepay-flutter-checkout.yml'
 
 permissions:
@@ -24,6 +29,10 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Analyze checkout (errors are blocking)
         run: flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos lib/screens/checkout/checkout_screen.dart
+      - name: Test payment selection and build configuration
+        run: |
+          flutter test --no-pub
+          node --test scripts/infinitepay-build-config.test.mjs
       - name: Check optional production publish PowerShell syntax (no deploy)
         shell: pwsh
         run: |

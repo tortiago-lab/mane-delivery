@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_WORKER_URL, webBuildArgs } from './infinitepay-build-config.mjs';
+
+test('build padrão inclui o servidor de pagamentos sem ativar cobranças', () => {
+  assert.deepEqual(webBuildArgs({}), ['build', 'web', `--dart-define=INFINITEPAY_WORKER_URL=${DEFAULT_WORKER_URL}`]);
+});
+test('URL alternativa HTTPS válida é preservada', () => {
+  assert.equal(webBuildArgs({ INFINITEPAY_WORKER_URL: 'https://pagamentos.example.com/' }).at(-1),
+    '--dart-define=INFINITEPAY_WORKER_URL=https://pagamentos.example.com');
+});
+test('valor vazio desativa também o default do Flutter', () => {
+  assert.equal(webBuildArgs({ INFINITEPAY_WORKER_URL: ' ' }).at(-1), '--dart-define=INFINITEPAY_WORKER_URL=');
+});
+test('não aceita origem insegura, credenciais, caminho ou query', () => {
+  for (const url of ['http://example.com', 'https://user:pass@example.com', 'https://example.com/checkout', 'https://example.com?x=1']) {
+    assert.throws(() => webBuildArgs({ INFINITEPAY_WORKER_URL: url }));
+  }
+});
+test('build direto do Flutter e hook do Firebase usam o mesmo destino', () => {
+  const checkout = readFileSync(new URL('../lib/screens/checkout/checkout_screen.dart', import.meta.url), 'utf8');
+  assert.ok(checkout.includes(`defaultValue: '${DEFAULT_WORKER_URL}'`));
+  const config = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
+  assert.ok(config.hosting.predeploy.includes('node scripts/build-web.mjs'));
+});

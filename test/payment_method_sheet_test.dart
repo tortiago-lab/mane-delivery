@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mane_delivery/widgets/checkout/payment_method_sheet.dart';
+
+void main() {
+  Future<void> openSheet(
+    WidgetTester tester, {
+    bool visible = true,
+    bool enabled = false,
+    ValueChanged<String?>? onResult,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                final result = await showModalBottomSheet<String>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => PaymentMethodSheet(
+                    selectedMethod: null,
+                    infinitePayVisible: visible,
+                    infinitePayEnabled: enabled,
+                    infinitePayMessage: enabled
+                        ? 'Pix ou cartão'
+                        : 'Aguardando ativação pelo administrador.',
+                  ),
+                );
+                onResult?.call(result);
+              },
+              child: const Text('Pagar'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Pagar'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'InfinitePay aparece com motivo enquanto bloqueada e não inicia pagamento',
+    (tester) async {
+      await openSheet(tester);
+      expect(find.text('InfinitePay'), findsOneWidget);
+      expect(
+        find.text('Aguardando ativação pelo administrador.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('InfinitePay'));
+      await tester.pumpAndSettle();
+      expect(find.text('Forma de pagamento'), findsOneWidget);
+      expect(find.text('Pix'), findsOneWidget);
+      expect(find.text('Dinheiro'), findsOneWidget);
+    },
+  );
+
+  testWidgets('quando habilitada devolve InfinitePay para o checkout', (
+    tester,
+  ) async {
+    String? result;
+    await openSheet(tester, enabled: true, onResult: (value) => result = value);
+    await tester.tap(find.text('InfinitePay'));
+    await tester.pumpAndSettle();
+    expect(result, 'InfinitePay');
+  });
+
+  testWidgets('desativação explícita oculta InfinitePay e mantém Pix manual', (
+    tester,
+  ) async {
+    String? result;
+    await openSheet(
+      tester,
+      visible: false,
+      onResult: (value) => result = value,
+    );
+    expect(find.text('InfinitePay'), findsNothing);
+    await tester.tap(find.text('Pix'));
+    await tester.pumpAndSettle();
+    expect(result, 'Pix');
+  });
+}
