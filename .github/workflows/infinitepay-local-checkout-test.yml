@@ -33,7 +33,8 @@ jobs:
         run: flutter pub get
       - name: Verify patch against baseline, analyze and compile (no deploy)
         run: |
-          git show origin/codex/taxas-por-bairro:lib/screens/checkout/checkout_screen.dart > lib/screens/checkout/checkout_screen.dart
-          git show origin/codex/taxas-por-bairro:lib/services/firebase_order_service.dart > lib/services/firebase_order_service.dart
+          # A CI usa um checkout Flutter coerente da mesma branch base.
+          # Nunca executar este "git restore" no computador do usuario.
+          git restore --source=origin/codex/taxas-por-bairro --worktree -- lib
           node scripts/instalar-infinitepay-checkout.mjs --dry-run
           node scripts/instalar-infinitepay-checkout.mjs
