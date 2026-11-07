@@ -2,9 +2,12 @@ import { before, after, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import {
-  doc, setDoc, getDoc, updateDoc, deleteDoc
-} from 'firebase/firestore';
+// rules-unit-testing fornece instancias do SDK compat, nao do SDK modular.
+const doc = (firestore, ...segments) => firestore.doc(segments.join('/'));
+const setDoc = (reference, payload) => reference.set(payload);
+const getDoc = reference => reference.get();
+const updateDoc = (reference, payload) => reference.update(payload);
+const deleteDoc = reference => reference.delete();
 
 const firestoreRules = readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
 const projectId = 'demo-mane-infinitepay';
