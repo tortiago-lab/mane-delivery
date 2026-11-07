@@ -1,16 +1,26 @@
 name: InfinitePay Flutter checkout compile
 
 on:
-  pull_request:
-    paths:
+  push:
+    branches: [main]
+    paths: &checkout_paths
       - 'lib/screens/checkout/checkout_screen.dart'
       - 'lib/services/firebase_order_service.dart'
       - 'lib/widgets/checkout/**'
       - 'test/payment_method_sheet_test.dart'
+      - 'test/infinitepay*'
+      - 'test/pending_infinitepay*'
+      - 'lib/main.dart'
+      - 'lib/services/infinitepay*'
+      - 'lib/services/pending_infinitepay*'
+      - 'lib/screens/orders/order_tracking_screen.dart'
+      - 'lib/screens/checkout/infinitepay_return_screen.dart'
       - 'scripts/build-web.mjs'
       - 'scripts/infinitepay-build-config*'
       - 'firebase.json'
       - '.github/workflows/infinitepay-flutter-checkout.yml'
+  pull_request:
+    paths: *checkout_paths
 
 permissions:
   contents: read

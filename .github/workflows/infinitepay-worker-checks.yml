@@ -3,13 +3,18 @@ name: InfinitePay Worker checks
 on:
   push:
     branches:
+      - main
       - feature/infinitepay-confirmacao-segura
     paths:
       - "integrations/infinitepay/**"
+      - "scripts/infinitepay-build-config*"
+      - "scripts/ativar-pizza-floripa-infinitepay.ps1"
       - ".github/workflows/infinitepay-worker-checks.yml"
   pull_request:
     paths:
       - "integrations/infinitepay/**"
+      - "scripts/infinitepay-build-config*"
+      - "scripts/ativar-pizza-floripa-infinitepay.ps1"
       - ".github/workflows/infinitepay-worker-checks.yml"
 
 permissions:
@@ -38,7 +43,9 @@ jobs:
           npx wrangler deploy --dry-run --outdir /tmp/mane-worker-preview
       - name: Test webhook payment confirmation with mocked provider and Firestore
         working-directory: integrations/infinitepay/worker
-        run: node --test src/index.integration.test.mjs
+        run: node --test src/*.test.mjs
+      - name: Test build configuration
+        run: node --test scripts/infinitepay-build-config.test.mjs
       - name: Validate safe Windows deploy script syntax
         shell: pwsh
         run: |
@@ -53,6 +60,9 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+      - name: Test Pizza Floripa rollout helpers offline
+        shell: pwsh
+        run: ./scripts/ativar-pizza-floripa-infinitepay.test.ps1
       - name: Parse Pizza Floripa rollout PowerShell without running it
         shell: pwsh
         run: |

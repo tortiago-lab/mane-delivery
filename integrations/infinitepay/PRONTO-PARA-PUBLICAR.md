@@ -84,15 +84,62 @@ Estas configurações externas não foram aplicadas nem confirmadas nesta tarefa
 - Estornos/cancelamentos exigem reconciliação operacional. A confirmação de uma
   venda exige consulta ao provedor; retorno do navegador não é comprovante.
 
+## Revisão do fluxo real de compra
+
+- `/health` agora permite leitura pelo domínio autorizado no navegador (CORS).
+- O retorno da InfinitePay leva ao pedido, sem confiar em `paid` ou `status` da
+  URL. O aplicativo consulta o Firestore no servidor e exige o mesmo cliente.
+- O acompanhamento diferencia InfinitePay de Pix manual e permite retomar
+  somente o mesmo pedido autenticado, sem clique duplo ou confirmação no cliente.
+- A referência local da tentativa sobrevive a recarregamento do navegador.
+  Quando a situação no servidor é desconhecida, não cria automaticamente outro
+  pedido. É uma recuperação local; não substitui as verificações do servidor.
+- Links com validade registrada são bloqueados depois de vencidos, sem substituição
+  automática. Notificações de estorno/cancelamento ficam em registros protegidos,
+  identificadas como não verificadas, para conferência operacional.
+
 ## Validação realizada nesta preparação
 
-- Cliente Flutter: 12 testes passaram, incluindo seleção InfinitePay habilitada,
-  bloqueio com motivo visível e preservação do Pix manual.
+- Cliente Flutter: 36 testes passaram, incluindo retorno, titularidade,
+  persistência/retomada, bloqueios de repetição e preservação do Pix manual.
 - Painel Flutter: 9 testes passaram, inclusive layout em 360 e 1440 pixels.
-- Backend/configuração de build: 53 testes Node passaram com provedor simulado.
-- Regras Firestore: 13 testes passaram no emulador DEMO, sem banco de produção.
-- Build web do cliente pelo hook e build web do painel concluídos.
+- Backend/configuração de build: 68 testes Node passaram com provedor simulado.
+- Regras Firestore: 14 testes passaram no emulador DEMO, sem banco de produção.
+- Build web do cliente e build web do painel concluídos.
 - Bundle do Worker compilado com `wrangler deploy --dry-run`, sem deploy.
 
 Não foi realizado teste de transação real nem confirmado o estado dos serviços
 publicados. Aprovação de recebedor, habilitação e publicação são etapas separadas.
+
+## Situação externa confirmada nesta sessão
+
+A primeira loja informada pelo responsável é a Pizza Floripa. Não se deve
+habilitar outros restaurantes. A InfiniteTag registrada no rascunho continua
+sujeita à conferência da conta recebedora antes da aprovação no Firestore.
+
+Neste ambiente, `wrangler whoami` não encontrou sessão autenticada; o Firebase CLI
+não listou contas autorizadas; a credencial Google fornecida ao SDK também não
+produziu um token válido. O acesso HTTP ao Worker/documentação foi bloqueado pela
+política de rede. Os requisitos de rede e autenticação Cloudflare foram salvos
+no rascunho do ambiente, mas salvar esse rascunho não configura contas nem publica
+aplicativos. Não fornecer chaves ou credenciais pelo chat.
+
+A modalidade API Key versus somente InfiniteTag ainda precisa ser confirmada
+pelo responsável. Não ligar o modo somente tag automaticamente: essa modalidade
+não tem as mesmas garantias de uso único e prazo que o código solicita com chave.
+
+## Ativação assistida somente da Pizza Floripa
+
+O script `scripts/ativar-pizza-floripa-infinitepay.ps1` foi corrigido para preparar
+uma cópia do commit atual, sem worktree, sem misturar branches antigas e sem
+sobrescrever arquivos locais. Ele recusa alterações relevantes sem commit.
+O modo padrão prepara/verifica; não publica. Os helpers foram testados com
+PowerShell oficial, fixtures Git descartáveis e arquivos LF/CRLF.
+
+Com contas autenticadas, modalidade e recebedor conferidos, o responsável pode
+usar `-Publicar` para a ativação assistida. A modalidade sem API Key exige também
+`-PermitirSomenteTag`, que não deve ser usada por engano. O fluxo exige conferência
+do pagamento real antes da publicação final do cardápio e tenta desligar
+cobranças se a ativação não for concluída. Não foi executado com `-Publicar`
+nesta tarefa. Não substituir configuração do Worker pelo arquivo OFF após a
+ativação, a menos que a intenção seja pausar cobranças.

@@ -26,8 +26,15 @@ test('return URL slug is supported without trusted payment status', () => {
   assert.equal(classifyInfinitePayNotification({ ...rest, slug: invoice_slug }).kind, 'verify');
 });
 test('refund and cancellation require separate reconciliation', () => {
-  assert.equal(classifyInfinitePayNotification({ event: 'refunded' }).kind, 'reconcile');
-  assert.equal(classifyInfinitePayNotification({ event: 'canceled' }).kind, 'reconcile');
+  for (const event of ['refunded', 'canceled']) {
+    assert.deepEqual(classifyInfinitePayNotification({ ...paid, event }), {
+      kind: 'reconcile', eventType: event, orderNsu: paid.order_nsu,
+      transactionNsu: paid.transaction_nsu, slug: paid.invoice_slug,
+    });
+    const { invoice_slug, ...withoutSlug } = paid;
+    assert.equal(classifyInfinitePayNotification({ ...withoutSlug, event }).kind, 'reconcile');
+    assert.equal(classifyInfinitePayNotification({ event }).kind, 'invalid');
+  }
 });
 test('created, settled and failed events do not confirm a payment', () => {
   for (const event of ['created', 'settled', 'payment_failed']) {

@@ -1,21 +1,22 @@
 # Versao assistida: audita, prepara release isolado e opcionalmente publica.
 # Nao le nem grava a API Key; ela deve estar num secret do Worker.
 # Exemplos:
-# powershell -ExecutionPolicy Bypass -File .\ativar-pizza-floripa.ps1
-# powershell -ExecutionPolicy Bypass -File .\ativar-pizza-floripa.ps1 -Publicar
-param([switch]$Publicar)
+# powershell -ExecutionPolicy Bypass -File .\scripts\ativar-pizza-floripa-infinitepay.ps1
+# powershell -ExecutionPolicy Bypass -File .\scripts\ativar-pizza-floripa-infinitepay.ps1 -Publicar
+param([switch]$Publicar, [switch]$PermitirSomenteTag)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-$branch = 'feature/infinitepay-pizza-floripa-go-live-20261107'
+$reviewedRulesHash = '30f9ba6bb9167006c7b2426226ac7620e7015411'
 $project = 'pede-ai-floripa'
 $workerUrl = 'https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev'
 $restaurant = 'pizza-floripa'
 $tag = 'tiago-duarte-hx0'
-$releaseRoot = Join-Path $env:TEMP ('mane-pizza-release-' + [guid]::NewGuid().ToString('N'))
+$releaseRoot = Join-Path ([IO.Path]::GetTempPath()) ('mane-pizza-release-' + [guid]::NewGuid().ToString('N'))
 $workerPublished = $false
 $oldWorkerUrl = [Environment]::GetEnvironmentVariable('INFINITEPAY_WORKER_URL', 'Process')
 $atRoot = $false
+$atRelease = $false
 $atWorker = $false
 
 function RunChecked([string]$title, [scriptblock]$action) {
@@ -27,6 +28,30 @@ function MustContain([string]$file, [string]$pattern, [string]$message) {
     if (!(Test-Path $file) -or !(Select-String -Path $file -Pattern $pattern -Quiet)) {
         throw $message
     }
+}
+function NewCommittedRelease([string]$repositoryRoot, [string]$destination) {
+    # Build the reviewed commit only; never include a partial local integration.
+    $relevantPaths = @('lib', 'web', 'assets', 'test', 'pubspec.yaml', 'pubspec.lock',
+        'firebase.json', '.firebaserc', 'firestore.rules', 'integrations/infinitepay', 'scripts')
+    $dirty = @(& git -C $repositoryRoot status --porcelain --untracked-files=all -- @relevantPaths)
+    if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel conferir as alteracoes locais.' }
+    if ($dirty.Count -gt 0) {
+        throw ('Ha arquivos da release sem commit. Revise e faca commit antes de preparar: ' + ($dirty -join '; '))
+    }
+    $commit = (& git -C $repositoryRoot rev-parse --verify HEAD).Trim()
+    if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel identificar o commit atual.' }
+    if (Test-Path -LiteralPath $destination) { throw 'A pasta temporaria da release ja existe.' }
+    New-Item -ItemType Directory -Path $destination | Out-Null
+    $archive = Join-Path $destination '.source-release.tar'
+    try {
+        RunChecked 'Exportar o commit atual para release temporaria (sem alterar seu projeto)' {
+            & git -C $repositoryRoot archive --format=tar ("--output=" + $archive) $commit
+        }
+        RunChecked 'Extrair a release temporaria' { & tar -xf $archive -C $destination }
+    } finally {
+        if (Test-Path -LiteralPath $archive) { Remove-Item -LiteralPath $archive -Force }
+    }
+    return $commit
 }
 function UpdateReleaseFlag([string]$file, [string]$name, [string]$value) {
     if (!(Test-Path -LiteralPath $file)) { throw "Arquivo wrangler.toml nao encontrado: $file" }
@@ -68,7 +93,7 @@ function WorkerDeploy([string]$title) {
 }
 
 try {
-    foreach ($cmd in @('git', 'node', 'npm.cmd', 'npx.cmd', 'flutter', 'firebase')) {
+    foreach ($cmd in @('git', 'tar', 'node', 'npm.cmd', 'npx.cmd', 'flutter', 'firebase')) {
         if (!(Get-Command $cmd -ErrorAction SilentlyContinue)) { throw "Comando ausente: $cmd" }
     }
     $root = (& git rev-parse --show-toplevel).Trim()
@@ -78,41 +103,43 @@ try {
     Push-Location $root
     $atRoot = $true
 
-    $rules = Join-Path $root 'firestore.rules'
+    $releaseCommit = NewCommittedRelease $root $releaseRoot
+    Write-Host "Release baseada no commit: $releaseCommit"
+    Push-Location $releaseRoot
+    $atRelease = $true
+
+    $rules = Join-Path $releaseRoot 'firestore.rules'
     MustContain $rules 'match /infinitepay_payments/' 'Regras locais nao contêm colecao financeira protegida.'
     MustContain $rules "paymentMethod == 'InfinitePay'" 'Regras locais nao autorizam pedido pendente InfinitePay.'
     MustContain $rules 'infinitePayVerifiedHandle' 'Regras locais nao protegem identidade financeira.'
-    MustContain (Join-Path $root 'lib/screens/checkout/checkout_screen.dart') 'INFINITEPAY_WORKER_URL' 'Checkout local ainda nao tem integracao Flutter.'
-    MustContain (Join-Path $root 'lib/services/firebase_order_service.dart') 'InfinitePay' 'Servico de pedidos local nao reconhece InfinitePay.'
+    MustContain (Join-Path $releaseRoot 'lib/screens/checkout/checkout_screen.dart') 'InfinitePayCheckoutService' 'Checkout da release ainda nao tem integracao Flutter.'
+    MustContain (Join-Path $releaseRoot 'lib/services/infinitepay_checkout_service.dart') 'INFINITEPAY_WORKER_URL' 'Servico de checkout nao aceita a URL segura do Worker.'
+    MustContain (Join-Path $releaseRoot 'lib/services/firebase_order_service.dart') 'InfinitePay' 'Servico de pedidos da release nao reconhece InfinitePay.'
 
-    $localRulesHash = (& git hash-object $rules).Trim()
-    if (!$localRulesHash.StartsWith('eda8fe9')) {
+    $localRulesHash = (& git -C $root hash-object $rules).Trim()
+    if ($LASTEXITCODE -ne 0 -or $localRulesHash -cne $reviewedRulesHash) {
         throw "As regras locais mudaram desde a revisao. SHA atual: $localRulesHash. Nao publicar sem nova revisao."
     }
     RunChecked 'Compilar regras do Firestore SEM publicar' {
         & firebase deploy --only firestore:rules --project $project --dry-run
     }
 
-    RunChecked 'Buscar release auditada do GitHub SEM alterar seus arquivos locais' {
-        & git fetch origin
-    }
-    RunChecked 'Preparar release Git isolada em pasta temporaria' {
-        & git worktree add --detach $releaseRoot ("origin/" + $branch)
-    }
     $workerDir = Join-Path $releaseRoot 'integrations/infinitepay/worker'
     $toml = Join-Path $workerDir 'wrangler.toml'
     MustContain $toml 'INFINITEPAY_ENABLED_RESTAURANTS = ""' 'Worker sem allowlist de seguranca.'
-    MustContain $toml 'INFINITEPAY_ENABLE_CHECKOUT = "false"' 'Worker GitHub nao esta bloqueado por padrao.'
-    MustContain $toml 'INFINITEPAY_ALLOW_HANDLE_ONLY = "false"' 'Worker GitHub permite chave ausente.'
+    MustContain $toml 'INFINITEPAY_ENABLE_CHECKOUT = "false"' 'Worker da release nao esta bloqueado por padrao.'
+    MustContain $toml 'INFINITEPAY_ALLOW_HANDLE_ONLY = "false"' 'Worker da release permite chave ausente.'
     MustContain (Join-Path $workerDir 'src/checkout.mjs') 'restaurantCheckoutAllowed' 'Worker nao restringe restaurante.'
     Push-Location $workerDir
     $atWorker = $true
 
     RunChecked 'Instalar dependencias apenas na release temporaria' {
-        & npm.cmd install --ignore-scripts --no-audit --no-fund
+        & npm.cmd ci --ignore-scripts --no-audit --no-fund
     }
     RunChecked 'Testar simulacoes de webhook e seguranca do Worker' {
-        & node --test src/index.integration.test.mjs src/merchant-config.test.mjs src/webhook-event.test.mjs src/legacy-cart.test.mjs
+        $workerTests = @(Get-ChildItem -LiteralPath src -Filter '*.test.mjs' | ForEach-Object { $_.FullName })
+        if ($workerTests.Count -eq 0) { throw 'Nenhum teste do Worker encontrado na release.' }
+        & node --test @workerTests
     }
     RunChecked 'Empacotar Worker SEM publicar' {
         & npx.cmd --no-install wrangler deploy --dry-run --outdir .wrangler-preview
@@ -122,7 +149,9 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao listar secrets do Worker.' }
     $secrets = ($secretsText | Out-String | ConvertFrom-Json)
     $secretNames = @($secrets | ForEach-Object { $_.name })
-    foreach ($name in @('FIREBASE_SERVICE_ACCOUNT_JSON', 'INFINITEPAY_MERCHANTS_JSON')) {
+    $requiredSecrets = @('FIREBASE_SERVICE_ACCOUNT_JSON')
+    if (!$PermitirSomenteTag) { $requiredSecrets += 'INFINITEPAY_MERCHANTS_JSON' }
+    foreach ($name in $requiredSecrets) {
         if ($secretNames -notcontains $name) {
             throw "Falta secret $name. Nao continuar."
         }
@@ -139,29 +168,19 @@ try {
     Pop-Location
     $atWorker = $false
 
-    # O firebase.json da loja utiliza dois scripts npm na fase predeploy.
-    # Instala APENAS os auxiliares que faltam (sem sobrescrever os locais).
-    # Em instalacoes antigas o build-web.mjs nao existia, causando MODULE_NOT_FOUND.
-    $localScriptsDir = Join-Path $root 'scripts'
-    if (!(Test-Path $localScriptsDir)) {
-        New-Item -ItemType Directory -Path $localScriptsDir | Out-Null
-    }
-    foreach ($helper in @('build-web.mjs', 'restaurant-previews.mjs')) {
-        $source = Join-Path (Join-Path $releaseRoot 'scripts') $helper
-        $target = Join-Path $localScriptsDir $helper
-        if (!(Test-Path $source)) {
+    # Todos os auxiliares e dependencias vem do mesmo commit, sem copiar arquivos
+    # para o projeto local nem misturar versoes antigas e novas.
+    $releaseScriptsDir = Join-Path $releaseRoot 'scripts'
+    foreach ($helper in @('build-web.mjs', 'infinitepay-build-config.mjs', 'restaurant-previews.mjs')) {
+        if (!(Test-Path -LiteralPath (Join-Path $releaseScriptsDir $helper))) {
             throw "Script de compilacao $helper nao existe na release auditada."
         }
-        if (!(Test-Path $target)) {
-            Copy-Item -LiteralPath $source -Destination $target -ErrorAction Stop
-            Write-Host "Criado script de compilacao ausente: scripts/$helper" -ForegroundColor Yellow
-        } else {
-            Write-Host "Preservado script existente: scripts/$helper"
-        }
     }
-    MustContain (Join-Path $localScriptsDir 'build-web.mjs') 'INFINITEPAY_WORKER_URL' 'O build-web.mjs local nao aceita a URL segura do Worker.'
+    MustContain (Join-Path $releaseScriptsDir 'build-web.mjs') 'infinitepay-build-config.mjs' 'O build-web.mjs nao carrega sua configuracao de checkout.'
+    MustContain (Join-Path $releaseScriptsDir 'infinitepay-build-config.mjs') 'INFINITEPAY_WORKER_URL' 'A configuracao de compilacao nao aceita a URL segura do Worker.'
+    RunChecked 'Testar configuracao de compilacao do checkout' { & node --test scripts/infinitepay-build-config.test.mjs }
     $env:INFINITEPAY_WORKER_URL = $workerUrl
-    RunChecked 'Preparar dependencias Flutter' { & flutter pub get }
+    RunChecked 'Preparar dependencias Flutter' { & flutter pub get --enforce-lockfile }
     RunChecked 'Compilar cardapio Web com URL do Worker (SEM publicar)' {
         & node scripts/build-web.mjs
     }
@@ -170,7 +189,12 @@ try {
         Write-Host 'Antes de publicar: titularidade da tag confirmada; regras revisadas;'
         Write-Host 'Firestore restaurantes/pizza-floripa: infinitePayHandle = tiago-duarte-hx0,'
         Write-Host 'infinitePayVerifiedHandle = tiago-duarte-hx0, infinitePayEnabled = true'
-        Write-Host 'atualizados pela conta administradora. Confirme a API Key no secret Cloudflare.'
+        Write-Host 'atualizados pela conta administradora.'
+        if ($PermitirSomenteTag) {
+            Write-Host 'Modo somente tag solicitado: links nao tem garantia de uso unico ou expiracao.' -ForegroundColor Yellow
+        } else {
+            Write-Host 'Confirme a API Key da mesma conta no secret Cloudflare.'
+        }
         Write-Host 'Depois execute o mesmo script com -Publicar, SOMENTE quando estiver validado.'
         return
     }
@@ -178,12 +202,19 @@ try {
     Write-Host ''
     Write-Host 'ATENCAO: VOCE ESTA PRESTES A HABILITAR COBRANCAS REAIS NA PIZZA FLORIPA.' -ForegroundColor Yellow
     Write-Host 'Valide que voce tem autorizacao para receber valores da Pizza Floripa'
-    Write-Host 'na InfiniteTag informada. A API Key deve pertencer a MESMA conta.'
+    Write-Host 'na InfiniteTag informada.'
+    if ($PermitirSomenteTag) {
+        Write-Host 'SEM CHAVE: o link pode aceitar pagamentos repetidos e nao expira no provedor.' -ForegroundColor Yellow
+    } else {
+        Write-Host 'A API Key deve pertencer a MESMA conta.'
+    }
     Write-Host 'No Firestore, os campos administrativos devem estar aprovados,'
     Write-Host 'incluindo infinitePayVerifiedHandle e infinitePayEnabled=true.'
     Write-Host 'A documentacao InfinitePay NAO possui sandbox; cada compra gera dinheiro real.'
-    $confirmation = Read-Host 'Digite exatamente AUTORIZO-PAGAMENTOS-PIZZA-FLORIPA para publicar (ou ENTER para cancelar)'
-    if ($confirmation -cne 'AUTORIZO-PAGAMENTOS-PIZZA-FLORIPA') {
+    $authorization = 'AUTORIZO-PAGAMENTOS-PIZZA-FLORIPA'
+    if ($PermitirSomenteTag) { $authorization += '-SEM-CHAVE' }
+    $confirmation = Read-Host "Digite exatamente $authorization para publicar (ou ENTER para cancelar)"
+    if ($confirmation -cne $authorization) {
         Write-Host 'Cancelado. Nenhuma publicacao realizada.' -ForegroundColor Yellow
         return
     }
@@ -195,6 +226,7 @@ try {
     $atWorker = $true
     UpdateReleaseFlag $toml 'INFINITEPAY_ENABLE_CHECKOUT' 'true'
     UpdateReleaseFlag $toml 'INFINITEPAY_ENABLED_RESTAURANTS' $restaurant
+    if ($PermitirSomenteTag) { UpdateReleaseFlag $toml 'INFINITEPAY_ALLOW_HANDLE_ONLY' 'true' }
     # Permitir APENAS a porta fixa do Flutter durante o teste, e revogar antes de publicar.
     UpdateReleaseFlag $toml 'ALLOWED_ORIGINS' 'https://manedeliveryapp.com.br,http://localhost:54000,http://127.0.0.1:54000'
     # Prepare o rollback antes da chamada; um deploy pode publicar parcialmente e retornar erro.
@@ -211,7 +243,8 @@ try {
     # o circuito real: link, recebimento e confirmacao no Firestore.
     Write-Host ''
     Write-Host 'TESTE REAL OBRIGATORIO ANTES DE PUBLICAR O CARDAPIO.' -ForegroundColor Yellow
-    Write-Host 'Em OUTRO terminal, execute dentro do projeto:'
+    Write-Host 'Em OUTRO terminal, entre na release temporaria do commit validado:'
+    Write-Host ('Set-Location -LiteralPath "' + $releaseRoot + '"')
     Write-Host 'flutter run -d chrome --web-port 54000 --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev'
     Write-Host 'Crie um pedido na Pizza Floripa, pague um valor real e confirme:'
     Write-Host '1. Pagamento recebido na conta InfinitePay que deve receber pela Pizza Floripa.'
@@ -247,6 +280,7 @@ catch {
             $atWorker = $true
             UpdateReleaseFlag $toml 'INFINITEPAY_ENABLE_CHECKOUT' 'false'
             UpdateReleaseFlag $toml 'INFINITEPAY_ENABLED_RESTAURANTS' ''
+            UpdateReleaseFlag $toml 'INFINITEPAY_ALLOW_HANDLE_ONLY' 'false'
             UpdateReleaseFlag $toml 'ALLOWED_ORIGINS' 'https://manedeliveryapp.com.br'
             WorkerDeploy 'ROLLBACK EMERGENCIAL: cobranças OFF'
             Write-Host 'Cobranças desativadas apos erro. Confirme no /health.' -ForegroundColor Yellow
@@ -258,6 +292,7 @@ catch {
 }
 finally {
     if ($atWorker) { Pop-Location }
+    if ($atRelease) { Pop-Location }
     if ($atRoot) { Pop-Location }
     if ($null -eq $oldWorkerUrl) {
         Remove-Item Env:INFINITEPAY_WORKER_URL -ErrorAction SilentlyContinue
@@ -266,8 +301,7 @@ finally {
     }
     if (Test-Path $releaseRoot) {
         try {
-            & git -C $root worktree remove --force $releaseRoot 2>$null
-            if ($LASTEXITCODE -ne 0) { Write-Host "Release temporaria mantida em $releaseRoot" }
+            Remove-Item -LiteralPath $releaseRoot -Recurse -Force -ErrorAction Stop
         } catch {
             Write-Host "Release temporaria mantida em $releaseRoot"
         }

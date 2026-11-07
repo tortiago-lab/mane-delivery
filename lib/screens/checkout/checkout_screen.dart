@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,6 +11,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/product.dart';
 import '../../services/firebase_order_service.dart';
+import '../../services/pending_infinitepay_order_store.dart';
+import '../../services/infinitepay_checkout_service.dart';
 import '../../services/delivery_fee_resolver.dart';
 import '../orders/order_tracking_screen.dart';
 import '../orders/orders_screen.dart';
@@ -26,10 +29,7 @@ const Color _borderColor = Color(0xFFE8E8E8);
 const Color _successColor = Color(0xFF218C4A);
 
 // Public endpoint only; charging still requires server and merchant approval.
-const String _infinitePayWorkerUrl = String.fromEnvironment(
-  'INFINITEPAY_WORKER_URL',
-  defaultValue: 'https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev',
-);
+const String _infinitePayWorkerUrl = InfinitePayCheckoutService.configuredWorkerUrl;
 
 enum CheckoutResult { canceled, submitted }
 
@@ -1284,6 +1284,50 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return order;
   }
 
+  Future<OrderRecord> _reserveInfinitePayOrder() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Cliente sem autenticação.');
+    final preferences = await SharedPreferences.getInstance();
+    final signature = jsonEncode({
+      'restaurantId': widget.restaurantId,
+      'address': _deliveryAddress,
+      'description': _deliveryDescriptionController.text.trim(),
+      'total': _total,
+      'items': widget.items.map((item) => {
+        'productId': item.produto.id,
+        'quantity': item.quantidade,
+        'unitPrice': item.valorUnitario,
+        'observation': item.observacao,
+        'extras': item.adicionaisSelecionados.map((extra) => extra.id).toList()..sort(),
+      }).toList(),
+    });
+    final identity = await PendingInfinitePayOrderStore(preferences).reserve(
+      uid: user.uid, restaurantId: widget.restaurantId, cartSignature: signature,
+      createOrderId: () => FirebaseFirestore.instance.collection('pedidos').doc().id,
+      now: DateTime.now(),
+      checkServer: (id) async {
+        final doc = await FirebaseFirestore.instance.collection('pedidos').doc(id)
+            .get(const GetOptions(source: Source.server))
+            .timeout(const Duration(seconds: 15));
+        if (!doc.exists) return PendingInfinitePayState.missing;
+        final data = doc.data()!;
+        if (data['customerId'] != user.uid || data['restaurantId'] != widget.restaurantId ||
+            data['paymentMethod'] != 'InfinitePay') {
+          throw StateError('Não foi possível conferir a tentativa anterior. Consulte seus pedidos.');
+        }
+        return data['status'] == 'Aguardando pagamento' &&
+            data['paymentStatus'] == 'Aguardando pagamento'
+            ? PendingInfinitePayState.pending : PendingInfinitePayState.completed;
+      },
+    );
+    final order = OrderRecord(id: '#${identity.orderId}',
+      restaurantName: widget.restaurantName, total: _total,
+      paymentMethod: 'InfinitePay', deliveryAddress: _deliveryAddress!,
+      createdAt: identity.createdAt, status: OrderStatus.awaitingPayment);
+    _pendingPixOrder = order;
+    return order;
+  }
+
   Future<void> _startInfinitePayFlow() async {
     if (!mounted || _confirmingOrder || _pixFlowActive || !_infinitePayEnabled ||
         _infinitePayWorkerUrl.isEmpty) {
@@ -1312,7 +1356,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     try {
       // Keep the same pending order on retries; never create a new checkout
       // from a price chosen by the browser.
-      final order = _createPendingPixOrder(paymentMethod: 'InfinitePay');
+      final order = await _reserveInfinitePayOrder();
       await FirebaseOrderService.createOrder(
         orderId: order.id,
         restaurantId: widget.restaurantId,
@@ -1328,43 +1372,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         deliveryDescription: _deliveryDescriptionController.text.trim(),
         createdAt: order.createdAt,
       );
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        throw StateError('Cliente sem autenticação.');
-      }
-      final token = await user.getIdToken(true);
-      if (token == null || token.isEmpty) {
-        throw StateError('Não foi possível autenticar a compra.');
-      }
-      final uri = Uri.parse(_infinitePayWorkerUrl).resolve('/checkout');
-      final response = await http.post(
-        uri,
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({'orderId': order.id.replaceAll('#', '')}),
-      ).timeout(const Duration(seconds: 25));
-      final payload = jsonDecode(response.body);
-      if (response.statusCode != 200 || payload is! Map || payload['checkoutUrl'] is! String) {
-        final code = payload is Map ? payload['error'] : null;
-        if (code == 'attempt_in_progress') {
-          throw StateError('Esta tentativa está em verificação. Não faça outro '
-              'pagamento; entre em contato com o restaurante.');
-        }
-        if (code == 'checkout_not_activated' || code == 'restaurant_not_enabled' ||
-            code == 'merchant_not_approved' ||
-            code == 'handle_only_payments_not_authorized') {
-          throw StateError('A InfinitePay ainda não foi liberada para este '
-              'restaurante. Escolha outra forma de pagamento.');
-        }
-        throw StateError('Não foi possível iniciar a cobrança segura '
-            '(HTTP ${response.statusCode}).');
-      }
-      final checkout = Uri.tryParse(payload['checkoutUrl'] as String);
-      if (checkout == null || checkout.scheme != 'https') {
-        throw StateError('A InfinitePay retornou um link inválido.');
-      }
+      final checkout = await InfinitePayCheckoutService().createCheckout(orderId: order.id);
       final opened = await launchUrl(checkout, webOnlyWindowName: '_self');
       if (!opened) {
         throw StateError('O navegador não abriu a InfinitePay.');

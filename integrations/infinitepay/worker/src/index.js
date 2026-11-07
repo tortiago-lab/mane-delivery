@@ -110,6 +110,33 @@ async function updateOrderAfterPayment(order, attempt, verified, env, accessToke
   return response.json();
 }
 
+async function recordReconciliation(attempt, notification, env, accessToken) {
+  // Unsigned lifecycle notices are durable investigation signals only. Store a
+  // fixed field list, never arbitrary webhook content or an asserted refund state.
+  const { eventType, transactionNsu, orderNsu, slug } = notification;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(eventType + '\0' + transactionNsu));
+  const eventId = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
+  const fields = {
+    eventType: stringField(eventType),
+    orderNsu: stringField(orderNsu),
+    transactionNsu: stringField(transactionNsu),
+    orderId: stringField(field(attempt, 'orderId')),
+    restaurantId: stringField(field(attempt, 'restaurantId')),
+    verificationStatus: stringField('unverified'),
+    requiresReconciliation: { booleanValue: true },
+    receivedAt: timestampField(new Date().toISOString()),
+  };
+  if (slug !== undefined) fields.invoiceSlug = stringField(slug);
+  const url = `https://firestore.googleapis.com/v1/${attempt.name}/reconciliation_events?documentId=${eventId}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  });
+  if (response.status !== 409 && !response.ok) throw new Error('Reconciliation record could not be persisted');
+  return json({ acknowledged: true, requiresReconciliation: true, ...(response.status === 409 ? { alreadyRecorded: true } : {}) });
+}
+
 async function confirmWebhook(request, env) {
   const bytes = await request.text();
   if (bytes.length > 10000) return json({ error: 'payload_too_large' }, 413);
@@ -118,10 +145,6 @@ async function confirmWebhook(request, env) {
   const notification = classifyInfinitePayNotification(event);
   if (notification.kind === 'invalid') {
     return json({ error: notification.reason }, 400);
-  }
-  if (notification.kind === 'reconcile') {
-    // Refund/cancellation reconciliation is intentionally not automated.
-    return json({ acknowledged: true, requiresReconciliation: true });
   }
   if (notification.kind === 'ignored') {
     return json({ acknowledged: true, ignored: true });
@@ -137,8 +160,11 @@ async function confirmWebhook(request, env) {
   const amountCents = field(attempt, 'amountCents');
   if (![restaurantId, orderId, handle].every(v => typeof v === 'string' && v.length > 0) ||
       !Number.isSafeInteger(amountCents) || amountCents < 100 ||
-      !/^[a-zA-Z0-9_-]+$/.test(orderId)) {
+      !/^[a-zA-Z0-9_-]+$/.test(orderId) || field(attempt, 'orderNsu') !== orderNsu) {
     return json({ error: 'invalid_authorized_attempt' }, 409);
+  }
+  if (notification.kind === 'reconcile') {
+    return recordReconciliation(attempt, notification, env, accessToken);
   }
   const order = await getDocument(`pedidos/${encodeURIComponent(orderId)}`, env, accessToken);
   if (!order || field(order, 'restaurantId') !== restaurantId ||
@@ -232,10 +258,17 @@ export default {
           console.error('InfinitePay return verification failed:', error.message);
         }
       }
-      return Response.redirect('https://manedeliveryapp.com.br/mane', 303);
+      // Only preserve the order lookup hint. The app checks its signed-in owner
+      // and the server snapshot; no payment state comes from redirect parameters.
+      const returnUrl = new URL('https://manedeliveryapp.com.br/meus-pedidos');
+      if (/^mane_[a-zA-Z0-9_-]+$/.test(order_nsu ?? '')) {
+        returnUrl.pathname = '/pagamento-retorno';
+        returnUrl.searchParams.set('orderId', order_nsu.slice(5));
+      }
+      return Response.redirect(returnUrl.toString(), 303);
     }
     if (request.method === 'GET' && url.pathname === '/health') {
-      return json({ service: 'mane-delivery-pagamentos', status: 'online', livePaymentsEnabled: env.INFINITEPAY_ENABLE_CHECKOUT === 'true' });
+      return withCors(json({ service: 'mane-delivery-pagamentos', status: 'online', livePaymentsEnabled: env.INFINITEPAY_ENABLE_CHECKOUT === 'true' }));
     }
     if (request.method === 'POST' && url.pathname === '/webhook/infinitepay') {
       try { return await confirmWebhook(request, env); }

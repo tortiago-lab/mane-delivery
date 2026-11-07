@@ -73,11 +73,19 @@ const sendCheckout = () => worker.fetch(new Request(
 // Never call external networks in these tests.
 async function withMockedNetwork(config, run) {
   const oldFetch = globalThis.fetch;
-  const seen = { paymentChecks: [], commits: [], firestoreReads: [], networkCalls: [] };
+  const seen = { paymentChecks: [], commits: [], reconciliationRecords: [], firestoreReads: [], networkCalls: [] };
+  const reconciliationIds = new Set();
   globalThis.fetch = async (url, options = {}) => {
     const u = String(url);
     seen.networkCalls.push(u);
     if (u === 'https://oauth2.googleapis.com/token') return json({ access_token: 'fake-test-token' });
+    if (u.includes('/reconciliation_events?documentId=')) {
+      seen.reconciliationRecords.push({ url: u, ...JSON.parse(options.body) });
+      if (config.reconciliationStatus) return json({}, config.reconciliationStatus);
+      const exists = reconciliationIds.has(u);
+      reconciliationIds.add(u);
+      return json({}, exists ? 409 : 200);
+    }
     if (u.includes('/documents/infinitepay_payments/')) {
       seen.firestoreReads.push('attempt');
       return config.attempt === null ? json({ error: 'not found' }, 404) : json(config.attempt ?? attempt());
@@ -114,6 +122,25 @@ test('health states payments OFF', async () => {
   const r = await worker.fetch(new Request('https://worker.example/health'), env);
   assert.equal(r.status, 200);
   assert.equal((await r.json()).livePaymentsEnabled, false);
+});
+
+test('approved browser origin can read health across origins', async () => {
+  const origin = 'https://manedeliveryapp.com.br';
+  const r = await worker.fetch(new Request('https://worker.example/health', {
+    headers: { origin },
+  }), env);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('access-control-allow-origin'), origin);
+  assert.equal(r.headers.get('vary'), 'Origin');
+  assert.equal(r.headers.get('cache-control'), 'no-store');
+  assert.equal((await r.json()).livePaymentsEnabled, false);
+});
+
+test('unlisted browser origin is not granted CORS access to health', async () => {
+  const r = await worker.fetch(new Request('https://worker.example/health', {
+    headers: { origin: 'https://other.example' },
+  }), env);
+  assert.equal(r.headers.get('access-control-allow-origin'), null);
 });
 
 test('unsigned paid webhook cannot mark order paid without official payment_check', async () => {
@@ -199,11 +226,57 @@ test('replayed notification for same recorded transaction is idempotent', async 
   });
 });
 
-test('refund is flagged for manual reconciliation, not silently marked paid', async () => {
+test('refund and cancellation persist unverified reconciliation signals without changing paid status', async () => {
   await withMockedNetwork({}, async seen => {
-    const r = await sendWebhook({ event: 'refunded' });
-    assert.equal(r.status, 200);
-    assert.equal((await r.json()).requiresReconciliation, true);
+    for (const event of ['refunded', 'canceled']) {
+      const r = await sendWebhook({ ...paidEvent, event, paymentStatus: 'Reembolsado', arbitrary: { ignored: true } });
+      assert.equal(r.status, 200);
+      assert.equal((await r.json()).requiresReconciliation, true);
+    }
+    assert.equal(seen.reconciliationRecords.length, 2);
+    for (const record of seen.reconciliationRecords) {
+      assert.match(record.url, /\/infinitepay_payments\/mane_order123\/reconciliation_events\?documentId=[a-f0-9]{64}$/);
+      assert.equal(record.fields.orderId.stringValue, 'order123');
+      assert.equal(record.fields.restaurantId.stringValue, 'restaurant123');
+      assert.equal(record.fields.transactionNsu.stringValue, transactionNsu);
+      assert.equal(record.fields.verificationStatus.stringValue, 'unverified');
+      assert.equal(record.fields.requiresReconciliation.booleanValue, true);
+      assert.equal(record.fields.paymentStatus, undefined);
+      assert.equal(record.fields.arbitrary, undefined);
+    }
+    assert.notEqual(seen.reconciliationRecords[0].url, seen.reconciliationRecords[1].url);
+    assert.equal(seen.paymentChecks.length, 0);
+    assert.equal(seen.commits.length, 0);
+  });
+});
+
+test('replayed reconciliation notice has the same create-only identity', async () => {
+  await withMockedNetwork({}, async seen => {
+    const event = { ...paidEvent, event: 'refunded' };
+    assert.equal((await sendWebhook(event)).status, 200);
+    const duplicate = await sendWebhook(event);
+    assert.equal(duplicate.status, 200);
+    assert.equal((await duplicate.json()).alreadyRecorded, true);
+    assert.equal(seen.reconciliationRecords[0].url, seen.reconciliationRecords[1].url);
+    await sendWebhook({ ...event, transaction_nsu: 'txn-another' });
+    assert.notEqual(seen.reconciliationRecords[1].url, seen.reconciliationRecords[2].url);
+    assert.equal(seen.commits.length, 0);
+  });
+});
+
+test('reconciliation storage failure is retriable and unknown attempts cannot create records', async () => {
+  await withMockedNetwork({ reconciliationStatus: 503 }, async seen => {
+    const r = await sendWebhook({ ...paidEvent, event: 'refunded' });
+    assert.equal(r.status, 503);
+    assert.equal(seen.commits.length, 0);
+  });
+  await withMockedNetwork({ attempt: null }, async seen => {
+    assert.equal((await sendWebhook({ ...paidEvent, event: 'canceled' })).status, 404);
+    assert.equal(seen.reconciliationRecords.length, 0);
+  });
+  await withMockedNetwork({}, async seen => {
+    assert.equal((await sendWebhook({ event: 'refunded' })).status, 400);
+    assert.equal(seen.reconciliationRecords.length, 0);
     assert.equal(seen.commits.length, 0);
   });
 });
@@ -216,6 +289,35 @@ test('client redirect parameters cannot force Paid without official verification
       '&transaction_nsu=' + transactionNsu + '&slug=invoice-123';
     const r = await worker.fetch(new Request(url), env);
     assert.equal(r.status, 303);
+    assert.equal(r.headers.get('location'), 'https://manedeliveryapp.com.br/pagamento-retorno?orderId=order123');
     assert.equal(seen.commits.length, 0);
   });
+});
+
+test('return keeps order lookup hint even when official verification is unavailable', async () => {
+  await withMockedNetwork({ verificationStatus: 503 }, async seen => {
+    const url = 'https://worker.example/retorno?order_nsu=' + orderNsu +
+      '&transaction_nsu=' + transactionNsu + '&slug=invoice-123';
+    const r = await worker.fetch(new Request(url), env);
+    assert.equal(r.status, 303);
+    assert.equal(r.headers.get('location'), 'https://manedeliveryapp.com.br/pagamento-retorno?orderId=order123');
+    assert.equal(seen.paymentChecks.length, 1);
+    assert.equal(seen.commits.length, 0);
+  });
+});
+
+test('return uses only a valid order identifier and never copies payment status hints', async () => {
+  await withMockedNetwork({}, async seen => {
+    const r = await worker.fetch(new Request('https://worker.example/retorno?order_nsu=mane_order123&paid=true&status=Pago&paymentStatus=Pago'), env);
+    assert.equal(r.headers.get('location'), 'https://manedeliveryapp.com.br/pagamento-retorno?orderId=order123');
+    assert.deepEqual(seen.networkCalls, []);
+  });
+  for (const suffix of ['', '?order_nsu=order123', '?order_nsu=mane_', '?order_nsu=mane_%2Fetc', '?orderId=order123&paid=true']) {
+    await withMockedNetwork({}, async seen => {
+      const r = await worker.fetch(new Request('https://worker.example/retorno' + suffix), env);
+      assert.equal(r.status, 303);
+      assert.equal(r.headers.get('location'), 'https://manedeliveryapp.com.br/meus-pedidos');
+      assert.equal(seen.commits.length, 0);
+    });
+  }
 });

@@ -186,3 +186,16 @@ test('loja recebe pedidos InfinitePay após confirmação feita pelo backend', a
 test('usuário não autenticado não cria pedidos', async () => {
   await assertFails(setDoc(orderRef(guest(), 'anon-pedido'), order()));
 });
+
+test('sinais internos de estorno não podem ser lidos ou forjados pelo app ou painel', async () => {
+  const path = ['infinitepay_payments', 'mane_online-pendente', 'reconciliation_events', 'evento-servidor'];
+  await env.withSecurityRulesDisabled(async ctx => {
+    await setDoc(doc(ctx.firestore(), ...path), {
+      eventType: 'refunded', verificationStatus: 'unverified', requiresReconciliation: true,
+    });
+  });
+  for (const db of [client(), merchant(), other(), admin(), guest()]) {
+    await assertFails(getDoc(doc(db, ...path)));
+    await assertFails(setDoc(doc(db, ...path), { verificationStatus: 'verified' }));
+  }
+});

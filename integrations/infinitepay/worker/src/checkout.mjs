@@ -104,10 +104,22 @@ export async function startCheckout(request,env){
        previous.handle!==merchant.handle || previous.amountCents!==trusted.amountCents){
       return result({error:'attempt_mismatch'},409);
     }
+    if(merchant.apiKey && previous.expiresAt===undefined){
+      return result({error:'attempt_in_progress',message:'Provider validity is unknown; reconcile the existing attempt'},409);
+    }
+    if(previous.expiresAt!==undefined){
+      const expiresAt=Date.parse(previous.expiresAt);
+      if(!Number.isFinite(expiresAt))return result({error:'attempt_mismatch'},409);
+      if(expiresAt<=Date.now())return result({error:'checkout_expired'},409);
+    }
     if(typeof previous.checkoutUrl==='string' && previous.checkoutUrl.startsWith('https://'))return result({checkoutUrl:previous.checkoutUrl,orderNsu:attemptId});
     return result({error:'attempt_in_progress',message:'Retry after existing attempt is reconciled'},409);
   }
+  const origin=new URL(request.url).origin;
+  const {payload,headers}=linkRequest({merchant,orderNsu:attemptId,
+    items:[...trusted.items,...(trusted.deliveryCents?[{quantity:1,price:trusted.deliveryCents,description:'Taxa de entrega'}]:[])],origin});
   const fields={orderId:s(orderId),orderNsu:s(attemptId),customerId:s(user),restaurantId:s(order.restaurantId),handle:s(merchant.handle),amountCents:n(trusted.amountCents),status:s('creating'),createdAt:{timestampValue:new Date().toISOString()}};
+  if(payload.options?.valid_until)fields.expiresAt={timestampValue:payload.options.valid_until};
   const create=await createAttempt(env,token,attemptId,fields);
   if(create.status===409)return result({error:'attempt_in_progress'},409);
   if(!create.ok)throw Error('attempt_create_failed');
@@ -115,9 +127,6 @@ export async function startCheckout(request,env){
   // Mark provider before requesting an external charge. Never allow the client to mark it paid.
   const lock=await updateFields(env,token,doc.name,{paymentProvider:s('infinitepay'),infinitePayOrderNsu:s(attemptId)},doc.updateTime);
   if(!lock.ok)throw Error('could_not_lock_order');
-  const origin=new URL(request.url).origin;
-  const {payload,headers}=linkRequest({merchant,orderNsu:attemptId,
-    items:[...trusted.items,...(trusted.deliveryCents?[{quantity:1,price:trusted.deliveryCents,description:'Taxa de entrega'}]:[])],origin});
   const response=await fetch(API,{method:'POST',headers,body:JSON.stringify(payload)});
   if(!response.ok)throw Error('infinitepay_link_failed');
   const link=await response.json();

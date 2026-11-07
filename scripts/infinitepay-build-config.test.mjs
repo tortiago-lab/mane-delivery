@@ -19,8 +19,10 @@ test('não aceita origem insegura, credenciais, caminho ou query', () => {
   }
 });
 test('build direto do Flutter e hook do Firebase usam o mesmo destino', () => {
+  const service = readFileSync(new URL('../lib/services/infinitepay_checkout_service.dart', import.meta.url), 'utf8');
+  assert.ok(service.includes(`'${DEFAULT_WORKER_URL}'`));
   const checkout = readFileSync(new URL('../lib/screens/checkout/checkout_screen.dart', import.meta.url), 'utf8');
-  assert.ok(checkout.includes(`defaultValue: '${DEFAULT_WORKER_URL}'`));
+  assert.ok(checkout.includes('InfinitePayCheckoutService.configuredWorkerUrl'));
   const config = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
   assert.ok(config.hosting.predeploy.includes('node scripts/build-web.mjs'));
 });

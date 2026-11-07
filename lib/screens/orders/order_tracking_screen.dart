@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../widgets/order_received_card.dart';
 
 import '../../services/firebase_order_service.dart';
+import '../../services/infinitepay_checkout_service.dart';
 import 'order_chat_screen.dart';
 
 class OrderTrackingScreen extends StatelessWidget {
@@ -107,6 +108,34 @@ class OrderTrackingScreen extends StatelessWidget {
     ),
   ];
 
+  static const List<_OrderStatus> _infinitePayStatuses = [
+    _OrderStatus(
+      title: 'Aguardando pagamento',
+      description: 'Conclua o pagamento no checkout seguro da InfinitePay.',
+      icon: Icons.payment_rounded,
+    ),
+    _OrderStatus(
+      title: 'Pagamento confirmado',
+      description: 'A InfinitePay confirmou o pagamento deste pedido.',
+      icon: Icons.verified_rounded,
+    ),
+    _OrderStatus(
+      title: 'Preparando seu pedido',
+      description: 'O restaurante está preparando os produtos.',
+      icon: Icons.restaurant_rounded,
+    ),
+    _OrderStatus(
+      title: 'Saiu para entrega',
+      description: 'O entregador está indo até o seu endereço.',
+      icon: Icons.delivery_dining_rounded,
+    ),
+    _OrderStatus(
+      title: 'Pedido entregue',
+      description: 'Seu pedido chegou ao destino.',
+      icon: Icons.check_circle_rounded,
+    ),
+  ];
+
   String get _orderDocumentId {
     return orderId.trim().replaceAll('#', '');
   }
@@ -115,8 +144,13 @@ class OrderTrackingScreen extends StatelessWidget {
     return paymentMethod.trim().toLowerCase() == 'pix';
   }
 
+  bool get _isInfinitePay {
+    return paymentMethod.trim().toLowerCase() == 'infinitepay';
+  }
+
   List<_OrderStatus> get _statuses {
-    return _isPix ? _pixStatuses : _standardStatuses;
+    if (_isPix) return _pixStatuses;
+    return _isInfinitePay ? _infinitePayStatuses : _standardStatuses;
   }
 
   int _statusIndex(String status) {
@@ -208,7 +242,9 @@ class OrderTrackingScreen extends StatelessWidget {
 
     switch (normalized) {
       case 'aguardando pagamento':
-        return 'Aguardando seu pagamento Pix';
+        return _isInfinitePay
+            ? 'Aguardando pagamento pela InfinitePay'
+            : 'Aguardando seu pagamento Pix';
 
       case 'aguardando confirmação do pix':
       case 'aguardando confirmacao do pix':
@@ -219,7 +255,9 @@ class OrderTrackingScreen extends StatelessWidget {
         return 'Aguardando confirmação';
 
       case 'confirmado':
-        return 'Pedido aceito pelo restaurante';
+        return _isInfinitePay
+            ? 'Pagamento confirmado pela InfinitePay'
+            : 'Pedido aceito pelo restaurante';
 
       case 'preparando':
       case 'em preparo':
@@ -367,6 +405,14 @@ class OrderTrackingScreen extends StatelessWidget {
                 ],
                 _buildStatusHeader(currentStatus, canceled, firebaseStatus),
                 const SizedBox(height: 18),
+                if (_isInfinitePay &&
+                    !canceled &&
+                    firebaseStatus.trim().toLowerCase() ==
+                        'aguardando pagamento' &&
+                    data?['paymentStatus'] != 'Pago') ...[
+                  InfinitePayResumePaymentCard(orderId: _orderDocumentId),
+                  const SizedBox(height: 18),
+                ],
                 if (canceled)
                   _buildCanceledNotice()
                 else
@@ -428,7 +474,7 @@ class OrderTrackingScreen extends StatelessWidget {
       titleColor = primaryColor;
       subtitleColor = const Color(0xFF7A5A16);
       icon = normalizedStatus == 'aguardando pagamento'
-          ? Icons.pix_rounded
+          ? (_isInfinitePay ? Icons.payment_rounded : Icons.pix_rounded)
           : Icons.hourglass_top_rounded;
     } else if (delivered) {
       cardBackground = const Color(0xFFE7F6EC);
@@ -504,6 +550,10 @@ class OrderTrackingScreen extends StatelessWidget {
       final normalizedStatus = firebaseStatus.trim().toLowerCase();
 
       if (normalizedStatus == 'aguardando pagamento') {
+        if (_isInfinitePay) {
+          return 'A confirmação é automática após a InfinitePay verificar '
+              'o pagamento. Se você já pagou, aguarde a atualização.';
+        }
         return 'Finalize o Pix e toque em '
             '“Já realizei o pagamento”.';
       }
@@ -966,6 +1016,133 @@ class OrderTrackingScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class InfinitePayResumePaymentCard extends StatefulWidget {
+  final String orderId;
+  final Future<void> Function(String orderId)? onResumePayment;
+
+  const InfinitePayResumePaymentCard({
+    super.key,
+    required this.orderId,
+    this.onResumePayment,
+  });
+
+  @override
+  State<InfinitePayResumePaymentCard> createState() =>
+      _InfinitePayResumePaymentCardState();
+}
+
+class _InfinitePayResumePaymentCardState
+    extends State<InfinitePayResumePaymentCard> {
+  bool _busy = false;
+  bool _blocked = false;
+  String? _error;
+
+  Future<void> _resumePayment() async {
+    if (_busy || _blocked) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final resume = widget.onResumePayment;
+      if (resume != null) {
+        await resume(widget.orderId);
+      } else {
+        final checkout = await InfinitePayCheckoutService().createCheckout(
+          orderId: widget.orderId,
+        );
+        if (!mounted) return;
+        final opened = await launchUrl(checkout, webOnlyWindowName: '_self');
+        if (!opened) {
+          throw const InfinitePayCheckoutException(
+            'Não foi possível abrir a InfinitePay. Tente novamente neste pedido.',
+          );
+        }
+      }
+    } on InfinitePayCheckoutException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _blocked = const {
+          'attempt_in_progress',
+          'checkout_expired',
+          'order_not_pending',
+        }.contains(error.code);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _error =
+            'Não foi possível consultar o pagamento. Verifique sua conexão '
+            'e tente novamente neste mesmo pedido.';
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF4DC),
+        borderRadius: BorderRadius.circular(21),
+        border: Border.all(color: const Color(0xFFF0D58B)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Pagamento pela InfinitePay',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Se ainda não concluiu o pagamento, continue com este mesmo pedido. '
+            'Se já pagou, aguarde a confirmação automática antes de tentar novamente.',
+            style: TextStyle(height: 1.4),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              semanticsLabel: 'Aviso sobre o pagamento: $_error',
+              style: const TextStyle(color: Color(0xFFB42318), height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _busy || _blocked ? null : _resumePayment,
+            style: FilledButton.styleFrom(
+              backgroundColor: OrderTrackingScreen.primaryColor,
+              foregroundColor: Colors.white,
+            ),
+            icon: _busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.open_in_new_rounded),
+            label: Text(
+              _busy
+                  ? 'Consultando pagamento...'
+                  : _blocked
+                  ? 'Aguarde a conferência do pedido'
+                  : 'Continuar na InfinitePay',
+            ),
+          ),
+        ],
       ),
     );
   }

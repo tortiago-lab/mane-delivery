@@ -7,6 +7,8 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'screens/checkout/infinitepay_return_screen.dart';
+import 'screens/orders/orders_screen.dart';
 import 'providers/restaurant_provider.dart';
 import 'screens/main/main_screen.dart';
 import 'screens/restaurant/restaurant_details_screen.dart';
@@ -121,6 +123,18 @@ Route<dynamic>? _generateAppRoute(RouteSettings settings) {
     return _buildMainRoute();
   }
 
+  if (uri.path == '/pagamento-retorno') {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (_) => InfinitePayReturnScreen(
+        orderId: infinitePayReturnOrderId(routeName)),
+    );
+  }
+  if (uri.path == '/meus-pedidos') {
+    return MaterialPageRoute<void>(settings: settings,
+      builder: (_) => const OrdersScreen());
+  }
+
   final restaurantId = _restaurantIdFromRouteName(routeName);
 
   if (restaurantId == null) {
@@ -146,6 +160,12 @@ Route<dynamic>? _generateAppRoute(RouteSettings settings) {
 }
 
 List<Route<dynamic>> _generateInitialRoutes(String initialRouteName) {
+  final uri = Uri.tryParse(initialRouteName);
+  if (uri?.path == '/pagamento-retorno' || uri?.path == '/meus-pedidos') {
+    return [_buildMainRoute(),
+      _generateAppRoute(RouteSettings(name: initialRouteName))!];
+  }
+
   // Sempre exibe a abertura em uma NOVA visita/atualização do navegador,
   // independentemente do tamanho da tela ou da rota atual (/ ou /mane).
   // Durante a navegação normal dentro do app, a splash não reaparece.
