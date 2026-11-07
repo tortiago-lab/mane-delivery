@@ -1216,6 +1216,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    // No Worker, o carrinho ainda nao aceita descontos: nao criar pedido
+    // nem link com valor diferente do catalogo validado no servidor.
+    if (_discount > 0) {
+      _showMessage(
+        'Cupom nao esta disponivel para pagamento pela InfinitePay. '
+        'Remova o cupom ou escolha outra forma de pagamento.',
+        error: true,
+      );
+      return;
+    }
+
     if (!await _requireCompleteProfile() || !mounted) return;
     if (!_hasAddress || !await _ensureDeliveryFeeSelected() || !mounted) return;
 
