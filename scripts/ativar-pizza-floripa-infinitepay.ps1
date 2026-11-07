@@ -148,8 +148,9 @@ try {
     $atWorker = $true
     UpdateReleaseFlag $toml 'INFINITEPAY_ENABLE_CHECKOUT' 'true'
     UpdateReleaseFlag $toml 'INFINITEPAY_ENABLED_RESTAURANTS' $restaurant
-    WorkerDeploy 'PUBLICAR Worker com pagamentos apenas para pizza-floripa'
+    # Prepare o rollback antes da chamada; um deploy pode publicar parcialmente e retornar erro.
     $workerPublished = $true
+    WorkerDeploy 'PUBLICAR Worker com pagamentos apenas para pizza-floripa'
     $health = Invoke-RestMethod -Uri ($workerUrl + '/health') -Method Get -TimeoutSec 20
     if ($health.livePaymentsEnabled -ne $true) {
         throw 'Worker nao retornou cobrancas habilitadas: rollback necessario.'
