@@ -114,6 +114,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   // O Mané Inteligente nunca adiciona produtos automaticamente.
   List<Produto> _maneSmartCatalog = const <Produto>[];
   bool _maneSmartEnabled = true;
+  String _maneSmartMode = 'misto';
   bool _maneSmartOfferShown = false;
   final Map<int, List<int>> _maneSmartManualLinks = {};
   final Map<int, List<ProductOptionGroup>> _optionGroupsByProductId = {};
@@ -866,15 +867,21 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     final possible = _maneSmartCatalog.where((candidate) =>
         candidate.preco > 0 && !_cartItems.containsKey(candidate.id));
 
-    for (final original in inCart) {
-      final configuredIds =
-          _maneSmartManualLinks[original.id] ?? const <int>[];
-      for (final id in configuredIds) {
-        for (final candidate in possible) {
-          if (candidate.id == id) return candidate;
+    // No modo Misto ou Personalizado, prefere os pares configurados pela loja.
+    if (_maneSmartMode != 'automatico') {
+      for (final original in inCart) {
+        final configuredIds =
+            _maneSmartManualLinks[original.id] ?? const <int>[];
+        for (final id in configuredIds) {
+          for (final candidate in possible) {
+            if (candidate.id == id) return candidate;
+          }
         }
       }
     }
+
+    // No modo Personalizado, nao exibe sugestoes automaticas.
+    if (_maneSmartMode == 'personalizado') return null;
 
     Produto? best;
     var bestScore = 0;
@@ -1564,6 +1571,12 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
         // O restaurante pode desligar a recomendação nas configurações.
         _maneSmartEnabled = settings?['maneInteligenteEnabled'] != false;
+        final savedMode =
+            (settings?['maneInteligenteMode'] ?? 'misto').toString();
+        _maneSmartMode =
+            const {'automatico', 'personalizado', 'misto'}.contains(savedMode)
+                ? savedMode
+                : 'misto';
 
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: _productsStream,
