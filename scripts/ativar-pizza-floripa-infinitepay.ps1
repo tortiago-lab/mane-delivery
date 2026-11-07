@@ -113,6 +113,28 @@ try {
 
     Pop-Location
     $atWorker = $false
+
+    # O firebase.json da loja utiliza dois scripts npm na fase predeploy.
+    # Instala APENAS os auxiliares que faltam (sem sobrescrever os locais).
+    # Em instalacoes antigas o build-web.mjs nao existia, causando MODULE_NOT_FOUND.
+    $localScriptsDir = Join-Path $root 'scripts'
+    if (!(Test-Path $localScriptsDir)) {
+        New-Item -ItemType Directory -Path $localScriptsDir | Out-Null
+    }
+    foreach ($helper in @('build-web.mjs', 'restaurant-previews.mjs')) {
+        $source = Join-Path (Join-Path $releaseRoot 'scripts') $helper
+        $target = Join-Path $localScriptsDir $helper
+        if (!(Test-Path $source)) {
+            throw "Script de compilacao $helper nao existe na release auditada."
+        }
+        if (!(Test-Path $target)) {
+            Copy-Item -LiteralPath $source -Destination $target -ErrorAction Stop
+            Write-Host "Criado script de compilacao ausente: scripts/$helper" -ForegroundColor Yellow
+        } else {
+            Write-Host "Preservado script existente: scripts/$helper"
+        }
+    }
+    MustContain (Join-Path $localScriptsDir 'build-web.mjs') 'INFINITEPAY_WORKER_URL' 'O build-web.mjs local nao aceita a URL segura do Worker.'
     $env:INFINITEPAY_WORKER_URL = $workerUrl
     RunChecked 'Preparar dependencias Flutter' { & flutter pub get }
     RunChecked 'Compilar cardapio Web com URL do Worker (SEM publicar)' {
