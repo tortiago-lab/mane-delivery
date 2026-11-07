@@ -115,6 +115,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   List<Produto> _maneSmartCatalog = const <Produto>[];
   bool _maneSmartEnabled = true;
   bool _maneSmartOfferShown = false;
+  final Map<int, List<int>> _maneSmartManualLinks = {};
   final Map<int, List<ProductOptionGroup>> _optionGroupsByProductId = {};
   final GlobalKey _cartButtonKey = GlobalKey();
   final Map<int, GlobalKey> _productCardKeys = {};
@@ -466,6 +467,14 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
     final numericProductId = _numericProductId(productId);
     _optionGroupsByProductId[numericProductId] = optionGroups;
+    final links = data['maneSuggestedProductIds'];
+    _maneSmartManualLinks[numericProductId] = links is List
+        ? links
+            .whereType<String>()
+            .map(_numericProductId)
+            .where((id) => id != numericProductId)
+            .toList()
+        : <int>[];
 
     return Produto(
       id: numericProductId,
@@ -847,103 +856,112 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     return 0;
   }
 
-  Future<void> _offerManeInteligente(Produto justAdded) async {
-    if (!mounted || _maneSmartOfferShown || !_maneSmartEnabled) return;
+  // Prioriza combinações escolhidas pelo restaurante.
+  // Sem combinação válida, utiliza o motor de recomendação automático.
+  Produto? _maneSmartSuggestionForCart() {
+    if (!_maneSmartEnabled || _maneSmartOfferShown || _cartItems.isEmpty) {
+      return null;
+    }
+    final inCart = _selectedCartItems.map((item) => item.produto).toList();
+    final possible = _maneSmartCatalog.where((candidate) =>
+        candidate.preco > 0 && !_cartItems.containsKey(candidate.id));
 
-    Produto? suggestion;
-    var bestScore = 0;
-    for (final candidate in _maneSmartCatalog) {
-      if (candidate.id == justAdded.id ||
-          _cartItems.containsKey(candidate.id) ||
-          candidate.preco <= 0) {
-        continue;
-      }
-      final score = _maneSmartScore(justAdded, candidate);
-      if (score > bestScore) {
-        bestScore = score;
-        suggestion = candidate;
+    for (final original in inCart) {
+      final configuredIds =
+          _maneSmartManualLinks[original.id] ?? const <int>[];
+      for (final id in configuredIds) {
+        for (final candidate in possible) {
+          if (candidate.id == id) return candidate;
+        }
       }
     }
-    if (suggestion == null) return;
 
-    // Uma sugestão por visita, para não interromper compras repetidamente.
-    _maneSmartOfferShown = true;
-    final chosen = suggestion;
-    final accepted = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 6, 22, 25),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.auto_awesome_rounded, color: accentColor),
-                SizedBox(width: 9),
-                Text('Mané Inteligente',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 19)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            const Text('Que tal completar seu pedido?',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            const SizedBox(height: 8),
-            Text(chosen.nome,
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            Text(_formatPrice(chosen.preco),
-                style: const TextStyle(fontWeight: FontWeight.w800, color: primaryColor)),
-            const SizedBox(height: 8),
-            const Text('Sugestão opcional. Nada será adicionado sem sua confirmação.',
-                style: TextStyle(color: mutedColor, fontSize: 12)),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.pop(sheetContext, true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: primaryColor,
+    Produto? best;
+    var bestScore = 0;
+    for (final original in inCart) {
+      for (final candidate in possible) {
+        final score = _maneSmartScore(original, candidate);
+        if (score > bestScore) {
+          best = candidate;
+          bestScore = score;
+        }
+      }
+    }
+    return best;
+  }
+
+  Widget _buildManeSmartCartCard({
+    required Produto suggestion,
+    required VoidCallback onDismiss,
+    required VoidCallback onAdd,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFAE6),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFFFE7A1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded,
+                  color: Color(0xFF9C7100), size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('O Mané recomenda',
+                    style: TextStyle(
+                        color: textColor, fontWeight: FontWeight.w900)),
+              ),
+              IconButton(
+                tooltip: 'Dispensar sugestão',
+                onPressed: onDismiss,
+                icon: const Icon(Icons.close_rounded, size: 20),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (suggestion.imagem.trim().isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(suggestion.imagem,
+                      width: 68, height: 68, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) =>
+                          const SizedBox(width: 68, height: 68,
+                              child: Icon(Icons.fastfood_outlined))),
                 ),
-                child: const Text('Ver e adicionar ao carrinho'),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(suggestion.nome,
+                        style: const TextStyle(
+                            color: textColor, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(_formatPrice(suggestion.preco),
+                        style: const TextStyle(
+                            color: primaryColor, fontWeight: FontWeight.w800)),
+                  ],
+                ),
               ),
-            ),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.pop(sheetContext, false),
-                child: const Text('Agora não'),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: onAdd,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Adicionar'),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (!mounted || accepted != true) return;
-    // Reutiliza a tela de detalhes e a validação dos adicionais existentes.
-    final selectedItem = await Navigator.push<ItemCarrinho>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ProductDetailsScreen(
-          produto: chosen,
-          itemInicial: _cartItems[chosen.id],
-          optionGroups: _optionGroupsByProductId[chosen.id] ??
-              const <ProductOptionGroup>[],
-        ),
-      ),
-    );
-    if (!mounted || selectedItem == null) return;
-    setState(() => _cartItems[chosen.id] = selectedItem);
-    _animateProductCardToCart(chosen);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${chosen.nome} foi adicionado ao carrinho.'),
-        behavior: SnackBarBehavior.floating,
+            ],
+          ),
+          const SizedBox(height: 5),
+          const Text('Opcional: o produto só entra no carrinho se você confirmar.',
+              style: TextStyle(color: mutedColor, fontSize: 11)),
+        ],
       ),
     );
   }
@@ -989,9 +1007,6 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       ),
     );
 
-    if (!updating) {
-      await _offerManeInteligente(product);
-    }
   }
 
   void _toggleFavorite() {
@@ -1106,7 +1121,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     required double minimumOrder,
     required bool isOpen,
   }) async {
-    final cartItems = _selectedCartItems;
+    // Escolhe a sugestão uma única vez nesta compra.
+    final suggestion = _maneSmartSuggestionForCart();
 
     final deliveryInfo = await _resolveCartDeliveryFee(
       deliveryFees: deliveryFees,
@@ -1114,6 +1130,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     );
 
     if (!mounted) return;
+    if (suggestion != null) _maneSmartOfferShown = true;
 
     showModalBottomSheet<void>(
       context: context,
@@ -1121,7 +1138,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (bottomSheetContext) {
-        return Align(
+        var offerDismissed = false;
+        return StatefulBuilder(
+          builder: (bottomSheetContext, updateCartSheet) => Align(
           alignment: Alignment.bottomCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -1196,12 +1215,40 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                     Expanded(
                       child: ListView.separated(
                         padding: const EdgeInsets.all(20),
-                        itemCount: cartItems.length,
+                        itemCount: _selectedCartItems.length +
+                            ((suggestion != null && !offerDismissed) ? 1 : 0),
                         separatorBuilder: (context, index) {
                           return const SizedBox(height: 12);
                         },
                         itemBuilder: (context, index) {
-                          return _buildCartItem(cartItems[index]);
+                          final items = _selectedCartItems;
+                          if (index < items.length) {
+                            return _buildCartItem(items[index]);
+                          }
+                          return _buildManeSmartCartCard(
+                            suggestion: suggestion!,
+                            onDismiss: () {
+                              updateCartSheet(() => offerDismissed = true);
+                            },
+                            onAdd: () async {
+                              final selectedItem = await Navigator.push<ItemCarrinho>(
+                                bottomSheetContext,
+                                MaterialPageRoute(
+                                  builder: (_) => ProductDetailsScreen(
+                                    produto: suggestion,
+                                    itemInicial: _cartItems[suggestion.id],
+                                    optionGroups:
+                                        _optionGroupsByProductId[suggestion.id] ??
+                                        const <ProductOptionGroup>[],
+                                  ),
+                                ),
+                              );
+                              if (!mounted || selectedItem == null) return;
+                              setState(() =>
+                                  _cartItems[suggestion.id] = selectedItem);
+                              updateCartSheet(() => offerDismissed = true);
+                            },
+                          );
                         },
                       ),
                     ),
@@ -1356,6 +1403,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               ),
             ),
           ),
+        ),
         );
       },
     );
