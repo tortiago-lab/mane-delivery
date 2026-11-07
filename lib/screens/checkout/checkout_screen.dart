@@ -1227,8 +1227,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
-    if (!await _requireCompleteProfile() || !mounted) return;
-    if (!_hasAddress || !await _ensureDeliveryFeeSelected() || !mounted) return;
+    if (!await _requireCompleteProfile() || !mounted) {
+      return;
+    }
+    if (!_hasAddress || !await _ensureDeliveryFeeSelected() || !mounted) {
+      return;
+    }
 
     setState(() => _confirmingOrder = true);
     try {
@@ -1251,9 +1255,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         createdAt: order.createdAt,
       );
       final user = FirebaseAuth.instance.currentUser;
-      if (user == null) throw StateError('Cliente sem autenticação.');
+      if (user == null) {
+        throw StateError('Cliente sem autenticação.');
+      }
       final token = await user.getIdToken(true);
-      if (token == null || token.isEmpty) throw StateError('Não foi possível autenticar a compra.');
+      if (token == null || token.isEmpty) {
+        throw StateError('Não foi possível autenticar a compra.');
+      }
       final uri = Uri.parse(_infinitePayWorkerUrl).resolve('/checkout');
       final response = await http.post(
         uri,
@@ -1272,7 +1280,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         throw StateError('A InfinitePay retornou um link inválido.');
       }
       final opened = await launchUrl(checkout, webOnlyWindowName: '_self');
-      if (!opened) throw StateError('O navegador não abriu a InfinitePay.');
+      if (!opened) {
+        throw StateError('O navegador não abriu a InfinitePay.');
+      }
     } catch (error) {
       if (mounted) {
         _showMessage(
@@ -1282,7 +1292,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         );
       }
     } finally {
-      if (mounted) setState(() => _confirmingOrder = false);
+      if (mounted) {
+        setState(() => _confirmingOrder = false);
+      }
     }
   }
 
