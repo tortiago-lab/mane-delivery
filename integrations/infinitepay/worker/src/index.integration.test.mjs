@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import worker from './src/index.js';
+import worker from './index.js';
 
 const PROJECT = 'demo-mane-infinitepay-worker';
 const orderNsu = 'mane_order123';
