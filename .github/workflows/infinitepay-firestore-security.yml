@@ -33,5 +33,5 @@ jobs:
           ./scripts/infinitepay-tests/node_modules/.bin/firebase emulators:exec \
             --only firestore \
             --project demo-mane-infinitepay-security \
-            --config scripts/infinitepay-tests/firebase-emulator.json \
+            --config firebase.infinitepay-test.json \
             "node --test scripts/infinitepay-tests/firestore-rules.test.mjs"
