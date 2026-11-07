@@ -10,6 +10,6 @@ if ($LASTEXITCODE -ne 0) { throw "npm install falhou." }
 $firebase = Join-Path $PSScriptRoot "node_modules\.bin\firebase.cmd"
 if (-not (Test-Path $firebase)) { throw "Emulador nao instalado." }
 Write-Host "Iniciando SOMENTE Firestore Emulator; projeto DEMO, sem deploy..." -ForegroundColor Cyan
-& $firebase emulators:exec --only firestore --project demo-mane-infinitepay-security --config scripts/infinitepay-tests/firebase-emulator.json "node --test scripts/infinitepay-tests/firestore-rules.test.mjs"
+& $firebase emulators:exec --only firestore --project demo-mane-infinitepay-security --config firebase.infinitepay-test.json "node --test scripts/infinitepay-tests/firestore-rules.test.mjs"
 if ($LASTEXITCODE -ne 0) { throw "Testes de seguranca FALHARAM. NAO publicar regras." }
 Write-Host "TESTES DE SEGURANCA APROVADOS. NENHUM DEPLOY REALIZADO." -ForegroundColor Green
