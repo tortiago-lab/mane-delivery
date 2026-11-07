@@ -83,6 +83,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _addressFromProfile = false;
   bool _couponApplied = false;
   bool _infinitePayEnabled = false;
+  String _infinitePayAvailabilityMessage = 'Verificando disponibilidade...';
   bool _confirmingOrder = false;
   bool _pixFlowActive = false;
 
@@ -109,23 +110,71 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _loadInfinitePayAvailability() async {
-    if (_infinitePayWorkerUrl.trim().isEmpty || widget.restaurantId.trim().isEmpty) {
+    final restaurantId = widget.restaurantId.trim();
+    if (_infinitePayWorkerUrl.trim().isEmpty) {
+      if (mounted) {
+        setState(() {
+          _infinitePayEnabled = false;
+          _infinitePayAvailabilityMessage = 'Disponível após atualização do aplicativo.';
+        });
+      }
+      return;
+    }
+    if (restaurantId.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _infinitePayEnabled = false;
+          _infinitePayAvailabilityMessage = 'Restaurante não identificado.';
+        });
+      }
       return;
     }
     try {
+      // Sempre consultar o servidor. Uma leitura do cache pode conter
+      // a configuração antiga, antes da aprovação administrativa da loja.
       final snapshot = await FirebaseFirestore.instance
-          .collection('restaurantes').doc(widget.restaurantId).get();
-      final data = snapshot.data() ?? <String, dynamic>{};
+          .collection('restaurantes')
+          .doc(restaurantId)
+          .get(const GetOptions(source: Source.server));
       if (!mounted) return;
+      final data = snapshot.data() ?? <String, dynamic>{};
       final handle = data['infinitePayHandle']?.toString().trim() ?? '';
+      final verifiedHandle =
+          data['infinitePayVerifiedHandle']?.toString().trim() ?? '';
+      final approved = data['infinitePayEnabled'] == true &&
+          handle.isNotEmpty &&
+          verifiedHandle == handle &&
+          data['active'] != false;
       setState(() {
-        _infinitePayEnabled =
-            data['infinitePayEnabled'] == true &&
-            handle.isNotEmpty &&
-            data['infinitePayVerifiedHandle'] == handle;
+        _infinitePayEnabled = approved;
+        _infinitePayAvailabilityMessage = approved
+            ? 'Pix ou cartão com confirmação automática'
+            : !snapshot.exists
+                ? 'Cadastro do restaurante não localizado.'
+                : data['infinitePayEnabled'] != true
+                    ? 'Aguardando ativação pelo administrador.'
+                    : handle.isEmpty || verifiedHandle != handle
+                        ? 'Aguardando verificação da conta recebedora.'
+                        : 'Indisponível para este restaurante.';
       });
-    } catch (_) {
-      if (mounted) setState(() => _infinitePayEnabled = false);
+    } on FirebaseException catch (error) {
+      debugPrint('InfinitePay: falha ao consultar restaurante $restaurantId: ${error.code}');
+      if (mounted) {
+        setState(() {
+          _infinitePayEnabled = false;
+          _infinitePayAvailabilityMessage =
+              'Não foi possível consultar a configuração. Tente novamente.';
+        });
+      }
+    } catch (error) {
+      debugPrint('InfinitePay: indisponível para $restaurantId: $error');
+      if (mounted) {
+        setState(() {
+          _infinitePayEnabled = false;
+          _infinitePayAvailabilityMessage =
+              'Não foi possível consultar a configuração. Tente novamente.';
+        });
+      }
     }
   }
 
@@ -1040,6 +1089,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    // A aprovação pode mudar enquanto o cliente mantém o cardápio aberto.
+    // Atualizar ANTES da lista, sem permitir cobrança se a consulta falhar.
+    await _loadInfinitePayAvailability();
+    if (!mounted) return;
+
     final previousMethod = _paymentMethod;
 
     final selectedMethod = await showModalBottomSheet<String>(
@@ -1048,7 +1102,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return _PaymentMethodSheet(selectedMethod: _paymentMethod, infinitePayEnabled: _infinitePayEnabled);
+        return _PaymentMethodSheet(
+          selectedMethod: _paymentMethod,
+          infinitePayEnabled: _infinitePayEnabled,
+          infinitePayMessage: _infinitePayAvailabilityMessage,
+        );
       },
     );
 
@@ -2636,8 +2694,13 @@ class _AddressData {
 class _PaymentMethodSheet extends StatelessWidget {
   final String? selectedMethod;
   final bool infinitePayEnabled;
+  final String infinitePayMessage;
 
-  const _PaymentMethodSheet({required this.selectedMethod, required this.infinitePayEnabled});
+  const _PaymentMethodSheet({
+    required this.selectedMethod,
+    required this.infinitePayEnabled,
+    required this.infinitePayMessage,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2686,12 +2749,13 @@ class _PaymentMethodSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 17),
-                  if (infinitePayEnabled) ...[
+                  if (_infinitePayWorkerUrl.isNotEmpty) ...[
                     _buildOption(
                       context: context,
                       icon: Icons.credit_card_rounded,
                       title: 'InfinitePay',
-                      subtitle: 'Pix ou cartão com confirmação automática',
+                      subtitle: infinitePayMessage,
+                      enabled: infinitePayEnabled,
                     ),
                     const SizedBox(height: 9),
                   ],
@@ -2729,16 +2793,17 @@ class _PaymentMethodSheet extends StatelessWidget {
     required IconData icon,
     required String title,
     required String subtitle,
+    bool enabled = true,
   }) {
-    final selected = selectedMethod == title;
+    final selected = enabled && selectedMethod == title;
 
     return Material(
       color: selected ? const Color(0xFFFFF3EF) : _backgroundColor,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
-        onTap: () {
+        onTap: enabled ? () {
           Navigator.pop(context, title);
-        },
+        } : null,
         borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.all(14),
