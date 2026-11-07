@@ -1,0 +1,16 @@
+{
+  "firebaseProjectId": "pede-ai-floripa",
+  "collection": "restaurantes",
+  "restaurantId": "pizza-floripa",
+  "restaurantName": "Pizza Floripa",
+  "infinitePayHandle": "tiago-duarte-hx0",
+  "infinitePayEnabled": false,
+  "verification": {
+    "status": "pending",
+    "note": "Identificador fornecido pelo proprietario. Nao definir infinitePayVerifiedHandle nem habilitar cobrancas ate validar titularidade, API Key, webhook e as regras publicadas."
+  },
+  "worker": {
+    "checkoutEnabled": false,
+    "allowHandleOnly": false
+  }
+}
