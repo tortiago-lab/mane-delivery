@@ -1,0 +1,28 @@
+name: InfinitePay Flutter checkout compile
+
+on:
+  pull_request:
+    paths:
+      - 'lib/screens/checkout/checkout_screen.dart'
+      - 'lib/services/firebase_order_service.dart'
+      - '.github/workflows/infinitepay-flutter-checkout.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+          cache: true
+      - name: Install locked Flutter dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Analyze checkout (errors are blocking)
+        run: flutter analyze --no-pub --no-fatal-warnings --no-fatal-infos lib/screens/checkout/checkout_screen.dart
+      - name: Build Flutter Web with InfinitePay Worker URL (no deploy)
+        run: flutter build web --no-wasm-dry-run --dart-define=INFINITEPAY_WORKER_URL=https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev
