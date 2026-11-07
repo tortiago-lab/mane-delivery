@@ -35,6 +35,6 @@ jobs:
         run: |
           # A CI usa um checkout Flutter coerente da mesma branch base.
           # Nunca executar este "git restore" no computador do usuario.
-          git restore --source=origin/codex/taxas-por-bairro --worktree -- lib
+          git restore --source=origin/codex/taxas-por-bairro --worktree -- lib test
           node scripts/instalar-infinitepay-checkout.mjs --dry-run
           node scripts/instalar-infinitepay-checkout.mjs
