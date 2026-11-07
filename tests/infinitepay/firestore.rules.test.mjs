@@ -47,6 +47,14 @@ before(async () => {
     projectId,
     firestore: { host: '127.0.0.1', port: 8086, rules: firestoreRules },
   });
+  const inspectedDb = env.authenticatedContext(uidCustomer).firestore();
+  console.log('DIAGNOSTICO SDK FIRESTORE:', {
+    type: inspectedDb?.constructor?.name,
+    proto: Object.getOwnPropertyNames(Object.getPrototypeOf(inspectedDb ?? {})).slice(0, 40),
+    keys: Object.keys(inspectedDb ?? {}).slice(0, 40),
+    doc: typeof inspectedDb?.doc,
+    then: typeof inspectedDb?.then,
+  });
 });
 after(async () => {
   if (env) await env.cleanup();
