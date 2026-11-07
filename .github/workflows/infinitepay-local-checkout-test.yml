@@ -1,0 +1,51 @@
+name: InfinitePay checkout installer checks
+
+on:
+  pull_request:
+    paths:
+      - "scripts/instalar-infinitepay-checkout.mjs"
+      - "scripts/instalar-infinitepay-regras.mjs"
+      - "firestore.rules"
+      - "lib/screens/checkout/checkout_screen.dart"
+      - "lib/services/firebase_order_service.dart"
+      - ".github/workflows/infinitepay-local-checkout-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check installer syntax
+        run: |
+          node --check scripts/instalar-infinitepay-checkout.mjs
+          node --check scripts/instalar-infinitepay-regras.mjs
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.35.7"
+          channel: stable
+          cache: true
+      - name: Fetch Flutter dependencies
+        run: flutter pub get
+      - name: Verify patch against baseline, analyze and compile (no deploy)
+        run: |
+          # A CI usa um checkout Flutter coerente da mesma branch base.
+          # Nunca executar este "git restore" no computador do usuario.
+          git restore --source=origin/codex/taxas-por-bairro --worktree -- lib test
+          node scripts/instalar-infinitepay-checkout.mjs --dry-run
+          node scripts/instalar-infinitepay-checkout.mjs
+      - name: Verify minimal Firestore InfinitePay rules patch without deployment
+        run: |
+          git show origin/codex/taxas-por-bairro:firestore.rules > firestore.rules
+          node scripts/instalar-infinitepay-regras.mjs --dry-run
+          node scripts/instalar-infinitepay-regras.mjs
+          grep -q "match /infinitepay_payments/{paymentId}" firestore.rules
+          grep -q "request.resource.data.paymentMethod == 'InfinitePay'" firestore.rules

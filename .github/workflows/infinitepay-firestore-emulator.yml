@@ -1,0 +1,38 @@
+name: InfinitePay Firestore security emulator
+
+on:
+  pull_request:
+    paths:
+      - "firestore.rules"
+      - "tests/infinitepay/**"
+      - ".github/workflows/infinitepay-firestore-emulator.yml"
+  push:
+    branches:
+      - feature/infinitepay-checkout-instalacao-segura-20261107
+    paths:
+      - "firestore.rules"
+      - "tests/infinitepay/**"
+      - "firebase.emulator.infinitepay.json"
+      - ".github/workflows/infinitepay-firestore-emulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install isolated emulator test dependencies
+        run: npm install --prefix tests/infinitepay --no-audit --no-fund
+      - name: Run security tests against local Firestore emulator only
+        run: npm run test:rules --prefix tests/infinitepay
