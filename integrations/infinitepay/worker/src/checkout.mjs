@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, importPKCS8, SignJWT } from 'jose';
 import { verifyLegacyOrderCart } from './legacy-cart.mjs';
-import { authorizedMerchant, linkRequest, merchantChargeAllowed } from './merchant-config.mjs';
+import { authorizedMerchant, linkRequest, merchantChargeAllowed, restaurantCheckoutAllowed } from './merchant-config.mjs';
 
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const API = 'https://api.checkout.infinitepay.io/links';
@@ -83,6 +83,7 @@ export async function startCheckout(request,env){
   if(!order||order.customerId!==user)return result({error:'order_not_owned'},403);
   if(order.paymentMethod!=='InfinitePay'||order.paymentStatus!=='Aguardando pagamento'||order.status!=='Aguardando pagamento')return result({error:'order_not_pending'},409);
   if(!requiredID(order.restaurantId))return result({error:'invalid_restaurant'},409);
+  if(!restaurantCheckoutAllowed(order.restaurantId,env.INFINITEPAY_ENABLED_RESTAURANTS))return result({error:'restaurant_not_enabled'},403);
   const restaurantDoc=await readDoc(env,token,`restaurantes/${order.restaurantId}`);
   const restaurant=decode(restaurantDoc);
   const merchant=authorizedMerchant(order.restaurantId,restaurant,env.INFINITEPAY_MERCHANTS_JSON);

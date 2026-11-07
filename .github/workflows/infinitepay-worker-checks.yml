@@ -53,6 +53,61 @@ jobs:
             $errors | ForEach-Object { Write-Error $_.Message }
             exit 1
           }
+      - name: Parse Pizza Floripa rollout PowerShell without running it
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          foreach ($script in @(
+            'scripts/ativar-pizza-floripa-infinitepay.ps1',
+            'scripts/pausar-cobrancas-infinitepay.ps1'
+          )) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Resolve-Path $script),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+              exit 1
+            }
+          }
+      - name: Execute Windows TOML toggle helper against CRLF and LF
+        shell: pwsh
+        run: |
+          $script = 'scripts/ativar-pizza-floripa-infinitepay.ps1'
+          $tokens = $null
+          $errors = $null
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -ne 0) { throw 'PowerShell syntax errors in activation script' }
+          $fn = $ast.Find({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'UpdateReleaseFlag'}, $true)
+          if (!$fn) { throw 'UpdateReleaseFlag not found' }
+          Invoke-Expression $fn.Extent.Text
+          foreach ($newline in @(([string][char]13 + [char]10), ([string][char]10))) {
+            $temp = Join-Path $env:RUNNER_TEMP ('wrangler-test-' + [guid]::NewGuid() + '.toml')
+            $raw = @(
+              '[vars]',
+              'INFINITEPAY_ENABLE_CHECKOUT = "false"',
+              'INFINITEPAY_ENABLED_RESTAURANTS = ""',
+              'ALLOWED_ORIGINS = "https://manedeliveryapp.com.br"'
+            ) -join $newline
+            [IO.File]::WriteAllText($temp, $raw, (New-Object System.Text.UTF8Encoding($false)))
+            UpdateReleaseFlag $temp 'INFINITEPAY_ENABLE_CHECKOUT' 'true'
+            UpdateReleaseFlag $temp 'INFINITEPAY_ENABLED_RESTAURANTS' 'pizza-floripa'
+            UpdateReleaseFlag $temp 'ALLOWED_ORIGINS' 'https://manedeliveryapp.com.br,http://localhost:54000'
+            $after = [IO.File]::ReadAllText($temp)
+            foreach ($expected in @('INFINITEPAY_ENABLE_CHECKOUT = "true"', 'INFINITEPAY_ENABLED_RESTAURANTS = "pizza-floripa"', 'http://localhost:54000')) {
+              if (!$after.Contains($expected)) { throw "Did not update $expected" }
+            }
+            Remove-Item $temp
+          }
+      - name: Check Worker rollout defaults are locked
+        run: |
+          grep -Fq 'INFINITEPAY_ENABLE_CHECKOUT = "false"' integrations/infinitepay/worker/wrangler.toml
+          grep -Fq 'INFINITEPAY_ALLOW_HANDLE_ONLY = "false"' integrations/infinitepay/worker/wrangler.toml
+          grep -Fq 'INFINITEPAY_ENABLED_RESTAURANTS = ""' integrations/infinitepay/worker/wrangler.toml
       - name: Check Cloudflare Worker entrypoint JavaScript syntax
         run: node --check integrations/infinitepay/worker/src/index.js
       - name: Check Cloudflare Worker pricing JavaScript syntax

@@ -1,3 +1,12 @@
+// Additional allowlist stops global checkout enablement from activating every restaurant.
+// Fail closed when the environment variable is missing or empty.
+// Changes to this list require a Worker deploy, not a Firestore document update.
+export function restaurantCheckoutAllowed(restaurantId, list = '') {
+  if (typeof restaurantId !== 'string' || typeof list !== 'string') return false;
+  const allowed = list.split(',').map(id => id.trim()).filter(Boolean);
+  return allowed.includes(restaurantId);
+}
+
 // InfinitePay account selection must be approved on the server side.
 // Firestore's infinitePayHandle is only the merchant's REQUEST, not payment authorization.
 export const validHandle = value =>
