@@ -102,6 +102,11 @@ function plan(p, target) {
   plans.push({ p, file, old, data });
 }
 for (const entry of manifest.files) {
+  if (args.has('--integrate-only')) {
+    const frontend = entry.mode === 'reviewed' || entry.path.startsWith('lib/') ||
+      ['scripts/build-infinitepay-web.mjs', 'scripts/infinitepay-build-config.mjs'].includes(entry.path);
+    if (!frontend) continue;
+  }
   const file = location(entry.path);
   const previous = existsSync(file) ? readFileSync(file, 'utf8') : null;
   const target = fromGit(entry.path);
@@ -123,10 +128,12 @@ const configPath = location('firebase.json');
 const config = JSON.parse(normalize(readFileSync(configPath, 'utf8')));
 const hook = config.hosting?.predeploy;
 if (!Array.isArray(hook)) throw Error('firebase.json local nao tem predeploy esperado. Nenhum arquivo alterado.');
-if (!hook.includes('node scripts/build-web.mjs')) {
-  const index = hook.indexOf('flutter build web');
+const buildHook = args.has('--integrate-only')
+  ? 'node scripts/build-infinitepay-web.mjs' : 'node scripts/build-web.mjs';
+if (!hook.includes(buildHook)) {
+  const index = hook.findIndex(command => command === 'flutter build web' || command === 'node scripts/build-web.mjs');
   if (index < 0) throw Error('Comando de build local diferente. Nenhum arquivo alterado.');
-  hook[index] = 'node scripts/build-web.mjs';
+  hook[index] = buildHook;
   plan('firebase.json', JSON.stringify(config, null, 2) + '\n');
 }
 if (args.has('--commit')) {
@@ -157,7 +164,7 @@ if (args.has('--integrate-only')) {
     }
     throw error;
   }
-  console.log('CHECKOUT INTEGRADO. Sem backup, testes, build, commit ou deploy.');
+  console.log('CHECKOUT INTEGRADO. Worker local preservado. Sem backup, testes, build, commit ou deploy.');
   process.exit(0);
 }
 const backup = mkdtempSync(join(dirname(root), 'backup-mane-infinitepay-'));

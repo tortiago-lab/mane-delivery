@@ -392,6 +392,11 @@
       "accepted": [
         "6a5d18521b06e6d562290e061d91d7681da92cff0c10f0051dcf56d8a6326037"
       ]
+    },
+    {
+      "path": "scripts/build-infinitepay-web.mjs",
+      "mode": "known",
+      "accepted": []
     }
   ]
 }
