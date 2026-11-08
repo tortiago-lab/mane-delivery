@@ -24,8 +24,12 @@ class PaymentMethodSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.bottomCenter,
+      heightFactor: 1,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 650),
+        constraints: BoxConstraints(
+          maxWidth: 480,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
         child: Container(
           decoration: const BoxDecoration(
             color: Colors.white,
@@ -46,14 +50,14 @@ class PaymentMethodSheet extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 14),
                   const Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Forma de pagamento',
                       style: TextStyle(
                         color: _primaryColor,
-                        fontSize: 22,
+                        fontSize: 20,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -116,7 +120,7 @@ class PaymentMethodSheet extends StatelessWidget {
     final selected = enabled && selectedMethod == title;
 
     return Material(
-      color: selected ? const Color(0xFFFFF3EF) : _backgroundColor,
+      color: selected ? const Color(0xFFFFF8DD) : _backgroundColor,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: enabled
@@ -126,7 +130,7 @@ class PaymentMethodSheet extends StatelessWidget {
             : null,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: selected ? _accentColor : _borderColor),
@@ -134,15 +138,15 @@ class PaymentMethodSheet extends StatelessWidget {
           child: Row(
             children: [
               Container(
-                width: 49,
-                height: 49,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
                   icon,
-                  color: selected ? _accentColor : _primaryColor,
+                  color: !enabled ? _mutedColor : _primaryColor,
                 ),
               ),
               const SizedBox(width: 14),

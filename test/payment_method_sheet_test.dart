@@ -80,4 +80,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, 'Pix');
   });
+  testWidgets('janela compacta permite rolar em telas baixas', (tester) async {
+    tester.view.physicalSize = const Size(1036, 558);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? result;
+    await openSheet(tester, enabled: true, onResult: (value) => result = value);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byType(PaymentMethodSheet)).width,
+      lessThanOrEqualTo(640),
+    );
+    final surface = find
+        .descendant(
+          of: find.byType(PaymentMethodSheet),
+          matching: find.byType(ConstrainedBox),
+        )
+        .first;
+    expect(tester.getSize(surface).width, lessThanOrEqualTo(480));
+    await tester.ensureVisible(find.text('Dinheiro'));
+    await tester.tap(find.text('Dinheiro'));
+    await tester.pumpAndSettle();
+    expect(result, 'Dinheiro');
+  });
 }
