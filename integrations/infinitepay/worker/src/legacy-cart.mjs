@@ -2,6 +2,8 @@
  * Recalculate the current Mané legacy cart using authoritative Firestore products.
  * If the item cannot be proven correct, refuse a charge rather than undercharge.
  */
+import { restaurantDeliveryFees } from './neighborhood-delivery-fees.mjs';
+
 export class CartVerificationError extends Error {
  constructor(code) { super(code); this.name='CartVerificationError'; }
 }
@@ -91,7 +93,7 @@ export function verifyLegacyOrderCart(order, restaurant, catalog) {
  }
  if(count!==order.itemCount || subtotal!==toCents(order.subtotal)) fail('subtotal_mismatch');
  if(subtotal<toCents(restaurant.minimumOrder??0)) fail('below_restaurant_minimum');
- const fees=restaurant.deliveryFees;
+ const fees=restaurantDeliveryFees(restaurant);
  let fee;
  if(fees && typeof fees==='object' && Object.keys(fees).length) {
   // Neighborhood is independently obtained from customer profile, never from order input.
