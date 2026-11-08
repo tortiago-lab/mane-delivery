@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/product.dart';
+import '../../services/neighborhood_delivery_fees.dart';
 import '../../services/firebase_order_service.dart';
 import '../../services/pending_infinitepay_order_store.dart';
 import '../../services/infinitepay_checkout_service.dart';
@@ -522,19 +523,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return credential.user;
   }
 
-  double? _parseDeliveryFeeValue(dynamic value) {
-    if (value is num) {
-      return value.toDouble();
-    }
-
-    if (value is String) {
-      final normalized = value.trim().replaceAll(',', '.');
-      return double.tryParse(normalized);
-    }
-
-    return null;
-  }
-
   String _normalizeNeighborhood(String value) {
     return DeliveryFeeResolver.normalize(value);
   }
@@ -600,21 +588,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Map<String, double> _extractDeliveryFees(Map<String, dynamic>? data) {
-    final loadedFees = <String, double>{};
-    final rawDeliveryFees = data?['deliveryFees'];
-
-    if (rawDeliveryFees is Map) {
-      for (final entry in rawDeliveryFees.entries) {
-        final key = entry.key.toString().trim();
-        final fee = _parseDeliveryFeeValue(entry.value);
-
-        if (key.isNotEmpty && fee != null && fee >= 0) {
-          loadedFees[key] = fee;
-        }
-      }
-    }
-
-    return loadedFees;
+    return restaurantDeliveryFees(data);
   }
 
   bool _restaurantDocumentMatchesCheckout(
@@ -1820,6 +1794,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 _buildDeliveryCard(),
                 const SizedBox(height: 25),
                 _buildSectionTitle(
+                  title: 'Taxa de entrega',
+                  icon: Icons.delivery_dining_outlined,
+                ),
+                const SizedBox(height: 11),
+                _buildDeliveryFeeCard(),
+                const SizedBox(height: 25),
+                _buildSectionTitle(
                   title: 'Descrição da entrega',
                   icon: Icons.delivery_dining_outlined,
                 ),
@@ -2229,6 +2210,47 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildDeliveryFeeCard() {
+    final calculating = _loadingProfile || _loadingDeliveryFees;
+    final neighborhood = _addressData?.neighborhood.trim() ?? '';
+    final String message;
+    if (calculating) {
+      message = 'Calculando automaticamente pelo endereço do cadastro...';
+    } else if (_deliveryFeesLoadFailed) {
+      message =
+          'Não foi possível consultar a taxa. Tente novamente antes de confirmar.';
+    } else if (!_hasAddress) {
+      message =
+          'Complete o endereço no seu perfil para calcular a entrega automaticamente.';
+    } else if (!_deliveryFeeSelected) {
+      message =
+          'O restaurante não atende o bairro $neighborhood. '
+          'Confira seu endereço no perfil ou escolha outro restaurante.';
+    } else {
+      message = _effectiveDeliveryFee == 0
+          ? 'Entrega grátis para o endereço cadastrado.'
+          : 'Calculada automaticamente para $neighborhood: '
+                '${_formatPrice(_effectiveDeliveryFee)}.';
+    }
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.delivery_dining_rounded, color: _accentColor),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message)),
+        ],
+      ),
     );
   }
 

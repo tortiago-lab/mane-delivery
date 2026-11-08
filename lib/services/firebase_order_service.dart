@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/product.dart';
+import 'restaurant_push_dispatcher.dart';
 
 class FirebaseOrderService {
   FirebaseOrderService._();
@@ -200,6 +201,9 @@ class FirebaseOrderService {
 
     try {
       await _ordersCollection.doc(documentId).set(orderData);
+      if (paymentMethod != 'InfinitePay') {
+        RestaurantPushDispatcher.notify(documentId);
+      }
     } on FirebaseException catch (error) {
       // A retry can be denied because the first creation already succeeded.
       // Reuse that order, including any status advanced by the restaurant.
@@ -212,6 +216,9 @@ class FirebaseOrderService {
               data?['orderId'] == orderId &&
               data?['restaurantId'] == resolvedRestaurantId &&
               data?['paymentMethod'] == paymentMethod) {
+            if (paymentMethod != 'InfinitePay') {
+              RestaurantPushDispatcher.notify(documentId);
+            }
             return;
           }
         } catch (_) {
@@ -295,6 +302,7 @@ class FirebaseOrderService {
       // possui customerId para as regras validarem e essa leitura pode gerar
       // permission-denied mesmo quando a criação está autorizada.
       await orderReference.set(orderData);
+      RestaurantPushDispatcher.notify(documentId);
     } on FirebaseException catch (error) {
       // Proteção para o caso raro em que o pedido foi salvo, mas o navegador
       // não recebeu a resposta e o cliente tentou novamente.
@@ -315,6 +323,7 @@ class FirebaseOrderService {
               sameCustomer &&
               samePayment &&
               sameOrder) {
+            RestaurantPushDispatcher.notify(documentId);
             return;
           }
         } catch (_) {

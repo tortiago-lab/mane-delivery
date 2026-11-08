@@ -1,0 +1,354 @@
+{
+  "format": "mane-infinitepay-local-install-v1",
+  "reviewedLocalHead": "5df16f96a0d946b03eca91c3186dcbfdae859d8d",
+  "trackingBase": "2bec6f8305ab05d23282847723693f1b332bb7cb",
+  "files": [
+    {
+      "path": "firestore.rules",
+      "mode": "reviewed",
+      "expected": "dea7a149e875a2f2d28ef92881bbd3bda6ae486dbb42f71ea57996584838fd56"
+    },
+    {
+      "path": "integrations/infinitepay/PRONTO-PARA-PUBLICAR.md",
+      "mode": "preserve"
+    },
+    {
+      "path": "integrations/infinitepay/README.md",
+      "mode": "preserve"
+    },
+    {
+      "path": "integrations/infinitepay/merchant-drafts/README-pizza-floripa.md",
+      "mode": "preserve"
+    },
+    {
+      "path": "integrations/infinitepay/merchant-drafts/pizza-floripa.json",
+      "mode": "known",
+      "accepted": [
+        "47650337f6839b1638133b81436a0b0bac38b49465a183f77de72882832ccaaa",
+        "53148871c285fba876b47e2e351936d750f30171a0b307bb604dfa7d3309bcd2"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/verify-payment.mjs",
+      "mode": "known",
+      "accepted": [
+        "034585de4f996a3c3c1d59ca7331cb2c6e22fd300e5bf55f5fdf21d32b2c2dcf"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/verify-payment.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "45bfe99efd09a3d4da8218673e6f44871ae8ab3e24557120112fc6459430a7cb"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/DEPLOY.md",
+      "mode": "preserve"
+    },
+    {
+      "path": "integrations/infinitepay/worker/deploy-seguro.ps1",
+      "mode": "known",
+      "accepted": [
+        "66427a358523290c15d188c6d66082cfe3ce83e5b70973e076074607bca1db54"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/package-lock.json",
+      "mode": "preserve"
+    },
+    {
+      "path": "integrations/infinitepay/worker/package.json",
+      "mode": "known",
+      "accepted": [
+        "834da3786cc3037d545d7e6a10b558b64a50af548dbc735782db23f876724f05"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/checkout.integration.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "7da9e972ec9646520456110b9d4cc633579f30318299d2931fa78c75045f1489"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/checkout.mjs",
+      "mode": "known",
+      "accepted": [
+        "0d9160da8a4f456b614ce73a8125e9aab6ec2d83314dd6c26b65b678dec24cb2",
+        "5ad238501aca67a429e0bdbbac2b8ae8d951ac2f32121a804757934c9b641baf",
+        "d4fe91ba2e61c23882c1140604361e3d30bb608072d82653964fbff0134d1b0f"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/index.integration.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "32a2bd56b4a0efd672ce5638d7dac1c7019638363a54e5cef48face6a2f5cb7b",
+        "eaf37d0d759fe8de0d13c6f51757572caa658a1754f01e5d0469fe260d879271"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/index.js",
+      "mode": "known",
+      "accepted": [
+        "8ef9f4cc2b58d920f21a57ae6290126ffdc467e80eacd138ad23c52792244d54",
+        "9b837243cfc7b3e550d33c232e2d42a805c80bd0a7598dc93ece879b8fca3327",
+        "a4d84a092de2e896e5e41c2b10250f7bf41c88c0e2cd7853695f19f6918d68dd"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/legacy-cart.mjs",
+      "mode": "known",
+      "accepted": [
+        "bc06539f6f4a894d3d11cbd8d13285d54bbf3b323a151ec4d8bd86ac4647bfbd"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/legacy-cart.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "d66d21d2bb48c8c408fb3b0dd6154c71a763d523524453e6de2aa1a973f10747"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/merchant-config.mjs",
+      "mode": "known",
+      "accepted": [
+        "0d9d9df5a5b3d10c1436ca7c8983c98d60b662d850343413e4bcfa68aab6da35",
+        "37bf04f245b9254c565cfda5f4dfbe9408fceadb765d87d1cd00259bf509d143"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/merchant-config.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "3fed4a1c9aae0cedd98f5fa5206ac245637573e3c5285b673e6b1e62397a7d6e",
+        "a3e1256d320f33332564dc6f0ab1f580915647ea9cc2bf1f63993d2defc0c432"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/pricing.mjs",
+      "mode": "known",
+      "accepted": [
+        "ffa6325d6121744f7bd325e011d951590058cf69908001b21a06dbc237fddffe"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/pricing.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "33e3405761545635184375e58dc5ca59e2af53b4ebdec366bfdce1b282e61ae5"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/webhook-event.mjs",
+      "mode": "known",
+      "accepted": [
+        "89d223881f2adf46a9fbcdc2d808a03257f39cb5461bfb0d75969590ff66a30e",
+        "97469d1f0c2513a71be853f8a25d941bd992a2aaec6d24a812a6db757a5df878"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/src/webhook-event.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "69086eb2949f7d2127ec526d78a5c513209b74ee886f649b45b7e038da6d4443",
+        "94b91e93444a6ad86d4f9fdb71c9742c59edeb556f779f31f5722f5f5c56b26d"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/verificar-ambiente.ps1",
+      "mode": "known",
+      "accepted": [
+        "a5b490660053f1a656afaffb0d5d8fd8ca7ddd90f1105ea007d1c0483ace627a"
+      ]
+    },
+    {
+      "path": "integrations/infinitepay/worker/wrangler.toml",
+      "mode": "preserve"
+    },
+    {
+      "path": "lib/screens/checkout/checkout_screen.dart",
+      "mode": "reviewed",
+      "expected": "3c95ecc87f7c2248685f8c8f223157a8f4d49cfdca4620bfcac77b94b779b80c"
+    },
+    {
+      "path": "lib/screens/checkout/infinitepay_return_screen.dart",
+      "mode": "known",
+      "accepted": [
+        "2652374f90a88b0fb48c0166624065e23322eccb131bd3b4e1687361de03e592"
+      ]
+    },
+    {
+      "path": "lib/screens/orders/order_tracking_screen.dart",
+      "mode": "tracking"
+    },
+    {
+      "path": "lib/screens/restaurant/restaurant_details_screen.dart",
+      "mode": "reviewed",
+      "expected": "b6cc115fa2c0d312e379f082fdafc513e93238aa9ae3ab0676cd44a0e814e632"
+    },
+    {
+      "path": "lib/services/firebase_order_service.dart",
+      "mode": "reviewed",
+      "expected": "eb8bfab2d88e2cab21f24ddda47fd12caf2e7890ec45ac1e0915072bddded696"
+    },
+    {
+      "path": "lib/services/infinitepay_checkout_service.dart",
+      "mode": "known",
+      "accepted": [
+        "e5f22846bcf14e6a1eab63539bd66fc79d20cce815d6032539313ef80746e718"
+      ]
+    },
+    {
+      "path": "lib/services/menu_visit_service.dart",
+      "mode": "known",
+      "accepted": [
+        "2412cb3851860760a3f2584d91ec7d8f4a8bed97ea26abcab285fc955e0de529"
+      ]
+    },
+    {
+      "path": "lib/services/neighborhood_delivery_fees.dart",
+      "mode": "preserve"
+    },
+    {
+      "path": "lib/services/pending_infinitepay_order_store.dart",
+      "mode": "known",
+      "accepted": [
+        "6e27ff3550c4967c18f02e1ef216a09888103168716a5e742a65b0d7d3e0e517"
+      ]
+    },
+    {
+      "path": "lib/services/product_image_url.dart",
+      "mode": "preserve"
+    },
+    {
+      "path": "lib/services/restaurant_push_dispatcher.dart",
+      "mode": "preserve"
+    },
+    {
+      "path": "lib/widgets/checkout/checkout_footer_layout.dart",
+      "mode": "known",
+      "accepted": [
+        "bfc728d29fac8667846f7928fc5cb9b6e5115ba25634c41219d44492efe7b6e8"
+      ]
+    },
+    {
+      "path": "lib/widgets/checkout/payment_method_sheet.dart",
+      "mode": "known",
+      "accepted": [
+        "30e63dbe823eb1dfc31bd74a7d8aefa85c028a844d476ed33147e46ed2e57c3d"
+      ]
+    },
+    {
+      "path": "scripts/ativar-pizza-floripa-infinitepay.ps1",
+      "mode": "known",
+      "accepted": [
+        "8bbd00c0071a2ac4661bcb4d72f8e9591b82c3c1052d529d1578c5a7d2382e3e",
+        "dd1b98c93a2747f36310cd5ef126190cd26e0d6877f71529b437ea23c8603c9e"
+      ]
+    },
+    {
+      "path": "scripts/build-web.mjs",
+      "mode": "known",
+      "accepted": [
+        "5d78e53a95b77e226e33853e632e33ce70bb400c416a0ba2761f10276c6e3553",
+        "afc620617a9366803dc7c79e644a85fe892379b5612437ce4e0a908468deddc0"
+      ]
+    },
+    {
+      "path": "scripts/infinitepay-build-config.mjs",
+      "mode": "known",
+      "accepted": [
+        "de79701e5e4be83d101300f5bee4acdd30335271086855309633cddaf35fc9c7"
+      ]
+    },
+    {
+      "path": "scripts/infinitepay-tests/README.md",
+      "mode": "preserve"
+    },
+    {
+      "path": "scripts/infinitepay-tests/executar-testes.ps1",
+      "mode": "known",
+      "accepted": [
+        "0497c42ffb66464bb573b4ad3e9860a6bae0f64465d59a56f51019949dbff891"
+      ]
+    },
+    {
+      "path": "scripts/infinitepay-tests/firebase-emulator.json",
+      "mode": "known",
+      "accepted": [
+        "3b2ac7d5a0773df6ef8b77ef539d9a9f1ec1b3ca1b6175cee9dca9f9f665b234"
+      ]
+    },
+    {
+      "path": "scripts/infinitepay-tests/firestore-rules.test.mjs",
+      "mode": "known",
+      "accepted": [
+        "3ef3fe558a66c86cdb567184151c26fb07edb3cb0230c0806d65b1bfb0991007",
+        "41ff1582de2fbbd2262bb8d1c910f950fe93e3df8fb0bad69aff3cc85de24c1f"
+      ]
+    },
+    {
+      "path": "scripts/infinitepay-tests/package-lock.json",
+      "mode": "preserve"
+    },
+    {
+      "path": "scripts/infinitepay-tests/package.json",
+      "mode": "known",
+      "accepted": [
+        "f2d25aab87e91f87e180662fdc023ad7d8a3810e5b14903519fca96f1df604c0"
+      ]
+    },
+    {
+      "path": "scripts/pausar-cobrancas-infinitepay.ps1",
+      "mode": "known",
+      "accepted": [
+        "aea1ad87db27bbd3b376e5187a765c3aa41ce3a35e6407ae8b126b0cf56e15c4"
+      ]
+    },
+    {
+      "path": "test/checkout_footer_layout_test.dart",
+      "mode": "known",
+      "accepted": [
+        "3f1009d72ded0cdc026bd091d014fb33ddebfe70c3fd322367b1b4ac9d7a6e2c"
+      ]
+    },
+    {
+      "path": "test/infinitepay_checkout_service_test.dart",
+      "mode": "known",
+      "accepted": [
+        "a7457aa0d02de32b16d03eb0bea5d3187df69dcda549d6f2e42b26fa77a4824c"
+      ]
+    },
+    {
+      "path": "test/infinitepay_resume_payment_card_test.dart",
+      "mode": "known",
+      "accepted": [
+        "a6d557619a04e94085d287638ab83ab4962f5bcef6e436d75307e60f2c252d8f"
+      ]
+    },
+    {
+      "path": "test/infinitepay_return_screen_test.dart",
+      "mode": "known",
+      "accepted": [
+        "dd8776d9b498cf314c68f9891eee007f42250de41e2c9264cac2d584925ca2fe"
+      ]
+    },
+    {
+      "path": "test/payment_method_sheet_test.dart",
+      "mode": "known",
+      "accepted": [
+        "56b8cedf1ad0aedf91c82a7cc221e128498da181bca7cb3931f86528734fb9d6"
+      ]
+    },
+    {
+      "path": "test/pending_infinitepay_order_store_test.dart",
+      "mode": "known",
+      "accepted": [
+        "6a5d18521b06e6d562290e061d91d7681da92cff0c10f0051dcf56d8a6326037"
+      ]
+    }
+  ]
+}
