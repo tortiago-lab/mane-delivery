@@ -70,7 +70,8 @@ async function identity(request,env){
  const h=request.headers.get('authorization')??'';
  if(!h.startsWith('Bearer '))return null;
  const {payload}=await jwtVerify(h.slice(7),jwks,{issuer:`https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,audience:env.FIREBASE_PROJECT_ID,algorithms:['RS256']});
- return typeof payload.user_id==='string'?payload.user_id:payload.sub;
+ return {uid:typeof payload.user_id==='string'?payload.user_id:payload.sub,
+  email:typeof payload.email==='string'?payload.email:''};
 }
 async function readRequest(request) {
  const str=await request.text();
@@ -79,8 +80,9 @@ async function readRequest(request) {
 }
 export async function startCheckout(request,env){
  if(env.INFINITEPAY_ENABLE_CHECKOUT!=='true')return result({error:'checkout_not_activated'},503);
- let user;
- try{user=await identity(request,env);}catch{return result({error:'unauthenticated'},401);}
+ let buyer;
+ try{buyer=await identity(request,env);}catch{return result({error:'unauthenticated'},401);}
+ const user=buyer?.uid;
  if(!user)return result({error:'unauthenticated'},401);
  let body;
  try{body=await readRequest(request);}catch{return result({error:'invalid_request'},400);}
@@ -129,7 +131,7 @@ export async function startCheckout(request,env){
     return result({error:'attempt_in_progress',message:'Retry after existing attempt is reconciled'},409);
   }
   const origin=new URL(request.url).origin;
-  const {payload,headers}=linkRequest({merchant,orderNsu:attemptId,
+  const {payload,headers}=linkRequest({merchant,orderNsu:attemptId,customerProfile:profile,customerEmail:buyer.email,
     items:[...trusted.items,...(trusted.deliveryCents?[{quantity:1,price:trusted.deliveryCents,description:'Taxa de entrega'}]:[])],origin});
   const fields={orderId:s(orderId),orderNsu:s(attemptId),customerId:s(user),restaurantId:s(order.restaurantId),handle:s(merchant.handle),amountCents:n(trusted.amountCents),status:s('creating'),createdAt:{timestampValue:new Date().toISOString()}};
   if(payload.options?.valid_until)fields.expiresAt={timestampValue:payload.options.valid_until};

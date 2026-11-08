@@ -23,6 +23,15 @@ Manter os segredos existentes do Worker. Confirmar aprovação da tag
 `tiago-duarte-hx0` em `restaurantes/pizza-floripa` antes de receber pagamentos.
 O status de build publicado não comprova recebimento bancário.
 
+Novos links recebem `customer` e os campos disponíveis de `address` a partir
+do perfil lido no servidor; o e-mail também pode vir do token Firebase validado.
+Com API Key, `options.require_delivery_address=false` evita pedir novamente o
+endereço já registrado no Mané. Sem chave, esse parâmetro não é enviado.
+Não há preenchimento com CEP ou e-mail inventado, nem dados pessoais em URLs
+ou logs. Links já criados são reutilizados sem substituição e mantêm suas opções.
+Segundo a [documentação oficial](https://www.infinitepay.io/checkout-documentacao),
+contato e verificação por código não podem ser pulados.
+
 O perfil da Pizza Floripa também aceita uma API Key simples no segredo
 `INFINITEPAY_MERCHANTS_JSON`. Nesse formato, a chave fica restrita ao restaurante
 e à tag definidos por `INFINITEPAY_API_KEY_RESTAURANT_ID` e

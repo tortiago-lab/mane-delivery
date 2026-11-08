@@ -72,7 +72,7 @@ async function mocked(config, run) {
       infinitePayEnabled: true, infinitePayHandle: 'store-handle', infinitePayVerifiedHandle: 'store-handle',
       active: true, deliveryFees: { Centro: 5 }, ...config.merchant,
     }));
-    if (url.endsWith(`/documents/customer_profiles/${uid}`)) return json(doc(`customer_profiles/${uid}`, { address: { neighborhood: 'Centro' } }));
+    if (url.endsWith(`/documents/customer_profiles/${uid}`)) return json(doc(`customer_profiles/${uid}`, { address: { neighborhood: 'Centro' }, ...config.profile }));
     if (url.endsWith('/documents:runQuery')) return json([{ document: doc('produtos/prod1', { restaurantId: merchantId, name: 'Produto teste', price: 10 }) }]);
     if (url.endsWith(`/documents/infinitepay_payments/mane_${orderId}`)) return attempt ? json(attempt) : json({}, 404);
     if (url.includes('/documents/infinitepay_payments?documentId=')) {
@@ -249,4 +249,16 @@ test('rejected cart logs safe reason without customer, token or order data', asy
       assert.equal(logs[0][0],'InfinitePay checkout rejected:');
     });
   } finally {console.warn=oldWarn;}
+});
+
+test('checkout prefills server profile and ignores customer supplied in request body', async()=>{
+ const profile={name:'Cliente cadastrado',email:'cliente@example.com',phone:'48999991234',address:{street:'Rua Cadastrada',number:'10',neighborhood:'Centro'}};
+ await mocked({profile},async seen=>{
+  const incoming=new Request('https://worker.example/checkout',{method:'POST',headers:{origin:'https://manedeliveryapp.com.br',authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({orderId,customer:{name:'Nome falso'},address:{street:'Endereco falso'}})});
+  const response=await worker.fetch(incoming,env);
+  assert.equal(response.status,200);
+  assert.equal(seen.links[0].customer.name,'Cliente cadastrado');
+  assert.equal(seen.links[0].customer.phone_number,'+5548999991234');
+  assert.equal(seen.links[0].address.street,'Rua Cadastrada');
+ });
 });

@@ -1,3 +1,5 @@
+import { checkoutCustomerData } from './checkout-customer-data.mjs';
+
 // Additional allowlist stops global checkout enablement from activating every restaurant.
 // Fail closed when the environment variable is missing or empty.
 // Changes to this list require a Worker deploy, not a Firestore document update.
@@ -45,7 +47,7 @@ export function authorizedMerchant(restaurantId, restaurant, secrets = '{}', key
   return { handle, apiKey: merchant?.apiKey ?? null };
 }
 
-export function linkRequest({ merchant, orderNsu, items, origin, now = Date.now() }) {
+export function linkRequest({ merchant, orderNsu, items, origin, now = Date.now(), customerProfile, customerEmail }) {
   if (!validHandle(merchant?.handle) || !Array.isArray(items) || items.length < 1) {
     throw new Error('Invalid authorized checkout');
   }
@@ -55,12 +57,14 @@ export function linkRequest({ merchant, orderNsu, items, origin, now = Date.now(
     items,
     redirect_url: origin + '/retorno',
     webhook: { url: origin + '/webhook/infinitepay', events: ['paid', 'refunded', 'canceled'] },
+    ...checkoutCustomerData(customerProfile, customerEmail),
   };
   const headers = { 'content-type': 'application/json' };
   if (merchant.apiKey) {
     headers['X-Api-Key'] = merchant.apiKey;
     payload.options = {
       single_payment: true,
+      require_delivery_address: false,
       valid_until: new Date(now + 20 * 60 * 1000).toISOString(),
       payment_methods_enabled: ['pix', 'credit_card'],
     };
