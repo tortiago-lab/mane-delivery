@@ -137,7 +137,7 @@ if (!args.has('--apply') && !args.has('--integrate-only')) {
   console.log('CONFERENCIA OK. Nenhum arquivo alterado. Use --apply para integrar e validar; --commit salva o resultado validado.');
   process.exit(0);
 }
-if (!plans.length && !retained.size) { console.log('Os arquivos desta release ja estao integrados.'); process.exit(0); }
+if (!plans.length && (args.has('--integrate-only') || !retained.size)) { console.log('Os arquivos desta release ja estao integrados.'); process.exit(0); }
 if (args.has('--integrate-only')) {
   const touched = [];
   try {
