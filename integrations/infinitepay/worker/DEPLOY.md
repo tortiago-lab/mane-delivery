@@ -13,6 +13,12 @@ Na configuração de Builds do Worker existente:
 - Comando de build: `npm ci`.
 - Comando de deploy: `npm run deploy:pizza-floripa`.
 
+Após salvar a branch `main`, um novo push neste diretório deve iniciar um build.
+Em Deployments, conferir a branch e o commit do novo build. Repetir um build
+antigo da branch `feature/infinitepay-confirmacao-segura` publica novamente o
+código antigo. Entradas `Updated variable` indicam mudanças de configuração e
+não comprovam a implantação do código atual.
+
 Manter os segredos existentes do Worker. Confirmar aprovação da tag
 `tiago-duarte-hx0` em `restaurantes/pizza-floripa` antes de receber pagamentos.
 O status de build publicado não comprova recebimento bancário.
