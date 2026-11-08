@@ -1,0 +1,18 @@
+# Production-ready profile. Creation of real charges remains OFF until activation.
+name = "mane-delivery-pagamentos"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+keep_vars = true
+
+[vars]
+FIREBASE_PROJECT_ID = "pede-ai-floripa"
+INFINITEPAY_ENABLE_CHECKOUT = "false"
+INFINITEPAY_ALLOW_HANDLE_ONLY = "false"
+INFINITEPAY_ENABLED_RESTAURANTS = ""
+MERCADOPAGO_MODE = "production"
+MERCADOPAGO_ENABLED = "false"
+MERCADOPAGO_TEST_ENABLED = "false"
+ALLOWED_ORIGINS = "https://manedeliveryapp.com.br,https://mane-delivery-cliente.web.app"
+# Runtime variables retained from Dashboard:
+# MERCADOPAGO_RESTAURANT_ID, MERCADOPAGO_COLLECTOR_ID, MERCADOPAGO_PUBLIC_KEY.
+# Secrets: MERCADOPAGO_ACCESS_TOKEN, MERCADOPAGO_WEBHOOK_SECRET.

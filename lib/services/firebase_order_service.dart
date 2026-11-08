@@ -113,7 +113,7 @@ class FirebaseOrderService {
   }
 
   static bool _requiresOnlinePayment(String paymentMethod) {
-    return _isPix(paymentMethod) || paymentMethod == 'InfinitePay';
+    return _isPix(paymentMethod) || paymentMethod == 'InfinitePay' || paymentMethod == 'Mercado Pago';
   }
 
   static Future<String> _resolveRestaurantId({
@@ -247,7 +247,7 @@ class FirebaseOrderService {
 
     try {
       await _ordersCollection.doc(documentId).set(orderData);
-      if (paymentMethod != 'InfinitePay') {
+      if (paymentMethod != 'InfinitePay' && paymentMethod != 'Mercado Pago') {
         RestaurantPushDispatcher.notify(documentId);
       }
     } on FirebaseException catch (error) {
@@ -262,7 +262,7 @@ class FirebaseOrderService {
               data?['orderId'] == orderId &&
               data?['restaurantId'] == resolvedRestaurantId &&
               data?['paymentMethod'] == paymentMethod) {
-            if (paymentMethod != 'InfinitePay') {
+            if (paymentMethod != 'InfinitePay' && paymentMethod != 'Mercado Pago') {
               RestaurantPushDispatcher.notify(documentId);
             }
             return;

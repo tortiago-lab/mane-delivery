@@ -6,7 +6,8 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "deploy:pizza-floripa": "wrangler deploy --config wrangler.pizza-floripa.toml",
-    "deploy:mercadopago-test": "wrangler deploy --config wrangler.mercadopago-test.toml"
+    "deploy:mercadopago-test": "wrangler deploy --config wrangler.mercadopago-test.toml",
+    "deploy:mercadopago-production": "wrangler deploy --config wrangler.mercadopago-production.toml"
   },
   "dependencies": {
     "jose": "^6.0.0"

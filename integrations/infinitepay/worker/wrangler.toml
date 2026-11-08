@@ -1,6 +1,7 @@
 name = "mane-delivery-pagamentos"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
+keep_vars = true
 
 # Configure FIREBASE_PROJECT_ID with the real Firebase project ID.
 # Never put service account JSON or API keys in this file.
@@ -14,4 +15,8 @@ INFINITEPAY_ALLOW_HANDLE_ONLY = "false"
 # Vazio por padrao: nenhum restaurante pode cobrar, mesmo que o toggle global mude.
 # Preencher com "pizza-floripa" somente apos a aprovacao financeira e os testes.
 INFINITEPAY_ENABLED_RESTAURANTS = ""
-ALLOWED_ORIGINS = "https://manedeliveryapp.com.br"
+ALLOWED_ORIGINS = "https://manedeliveryapp.com.br,https://mane-delivery-cliente.web.app"
+
+# Stop new MP charges without deleting credentials needed for reconciliation.
+MERCADOPAGO_ENABLED = "false"
+MERCADOPAGO_TEST_ENABLED = "false"

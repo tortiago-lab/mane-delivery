@@ -14,16 +14,18 @@ export function webBuildArgs(env = process.env) {
   }
   // Explicit empty define also disables the Dart default URL.
   const args = ['build', 'web', `--dart-define=INFINITEPAY_WORKER_URL=${origin}`];
-  if (env.MERCADOPAGO_TEST_CHECKOUT === 'true') {
-    args.push('--dart-define=MERCADOPAGO_TEST_CHECKOUT=true');
-    if (env.MERCADOPAGO_WORKER_URL) {
-      const worker = new URL(env.MERCADOPAGO_WORKER_URL);
-      if (worker.protocol !== 'https:' || worker.username || worker.password ||
-          worker.search || worker.hash || worker.pathname !== '/') {
-        throw new Error('MERCADOPAGO_WORKER_URL must be an HTTPS origin');
-      }
-      args.push(`--dart-define=MERCADOPAGO_WORKER_URL=${worker.origin}`);
+  const test = env.MERCADOPAGO_TEST_CHECKOUT === 'true';
+  const live = env.MERCADOPAGO_CHECKOUT === 'true';
+  if (test && live) throw new Error('Choose one Mercado Pago environment per build');
+  if (test) args.push('--dart-define=MERCADOPAGO_TEST_CHECKOUT=true');
+  if (live) args.push('--dart-define=MERCADOPAGO_CHECKOUT=true');
+  if ((test || live) && env.MERCADOPAGO_WORKER_URL) {
+    const worker = new URL(env.MERCADOPAGO_WORKER_URL);
+    if (worker.protocol !== 'https:' || worker.username || worker.password ||
+        worker.search || worker.hash || worker.pathname !== '/') {
+      throw new Error('MERCADOPAGO_WORKER_URL must be an HTTPS origin');
     }
+    args.push(`--dart-define=MERCADOPAGO_WORKER_URL=${worker.origin}`);
   }
   return args;
 }

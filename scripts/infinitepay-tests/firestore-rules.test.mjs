@@ -232,3 +232,36 @@ test('Mercado Pago attempt records are exclusively accessible to backend',async(
 test('Mercado Pago simulation cannot be submitted as a real restaurant order',async()=>{
  await assertFails(setDoc(orderRef(client(),'mp-live-forgery'),order({paymentMethod:'Mercado Pago (teste)',status:'Aguardando pagamento',paymentStatus:'Aguardando pagamento'})));
 });
+
+test('production Mercado Pago order starts unpaid and cannot include provider proof',async()=>{
+ await assertSucceeds(setDoc(orderRef(client(),'mp-production'),order({paymentMethod:'Mercado Pago'})));
+ await assertFails(setDoc(orderRef(client(),'mp-production-paid'),order({paymentMethod:'Mercado Pago',paymentStatus:'Pago'})));
+ await assertFails(setDoc(orderRef(client(),'mp-production-proof'),order({paymentMethod:'Mercado Pago',mercadoPagoPaymentId:'100'})));
+ await assertFails(setDoc(orderRef(client(),'mp-production-delivery'),order({paymentMethod:'Mercado Pago',paymentStatus:'Pagamento na entrega',status:'Aguardando confirmação'})));
+ await assertFails(updateDoc(orderRef(merchant(),'mp-production'),{status:'Confirmado',paymentStatus:'Pago'}));
+});
+test('only backend can confirm or refund MP; verified paid orders can advance in restaurant',async()=>{
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(orderRef(ctx.firestore(),'mp-paid-order'),order({paymentMethod:'Mercado Pago',paymentStatus:'Pago',status:'Aguardando confirmação',paymentProvider:'mercadopago',mercadoPagoPaymentId:'100'}));
+ });
+ await assertSucceeds(updateDoc(orderRef(merchant(),'mp-paid-order'),{status:'Confirmado'}));
+ await assertFails(updateDoc(orderRef(merchant(),'mp-paid-order'),{status:'Cancelado'}));
+ await assertFails(updateDoc(orderRef(merchant(),'mp-paid-order'),{paymentStatus:'Estornado'}));
+ await assertFails(updateDoc(orderRef(client(),'mp-paid-order'),{paymentStatus:'Pago'}));
+});
+test('MP financial anomaly blocks fulfillment and account identity is admin controlled',async()=>{
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await setDoc(orderRef(ctx.firestore(),'mp-review-order'),order({paymentMethod:'Mercado Pago',paymentStatus:'Pago',status:'Aguardando confirmação',paymentProvider:'mercadopago',mercadoPagoReconciliationStatus:'review_required'}));
+  await setDoc(doc(ctx.firestore(),'restaurantes','loja-1'),{name:'Loja',mercadoPagoEnabled:false});
+ });
+ await assertFails(updateDoc(orderRef(merchant(),'mp-review-order'),{status:'Confirmado'}));
+ await assertFails(updateDoc(doc(merchant(),'restaurantes','loja-1'),{mercadoPagoEnabled:true,mercadoPagoCollectorId:'42'}));
+ await assertSucceeds(updateDoc(doc(admin(),'restaurantes','loja-1'),{mercadoPagoEnabled:true,mercadoPagoCollectorId:'42'}));
+ await assertFails(updateDoc(doc(merchant(),'restaurantes','loja-1'),{mercadoPagoCollectorId:'99'}));
+});
+test('production MP attempt documents cannot be read or changed in customer/admin clients',async()=>{
+ for(const db of [client(),merchant(),admin(),guest()]){
+  await assertFails(getDoc(doc(db,'mercadopago_payments','mp-attempt')));
+  await assertFails(setDoc(doc(db,'mercadopago_payments','mp-attempt'),{paymentId:'100'}));
+ }
+});

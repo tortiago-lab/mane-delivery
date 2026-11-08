@@ -19,5 +19,7 @@ ALLOWED_ORIGINS = "https://manedeliveryapp.com.br,https://mane-delivery-cliente.
 
 # Mercado Pago preparation: isolated simulations only, hidden until configured.
 MERCADOPAGO_TEST_ENABLED = "true"
+MERCADOPAGO_ENABLED = "false"
+MERCADOPAGO_MODE = "test"
 MERCADOPAGO_RESTAURANT_ID = "pizza-floripa"
 # Secrets: MERCADOPAGO_ACCESS_TOKEN_TEST and MERCADOPAGO_WEBHOOK_SECRET_TEST.

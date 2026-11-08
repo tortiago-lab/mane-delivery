@@ -32,3 +32,9 @@ test('build direto do Flutter e hook do Firebase usam o mesmo destino', () => {
   const config = JSON.parse(readFileSync(new URL('../firebase.json', import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
   assert.ok(config.hosting.predeploy.includes('node scripts/build-web.mjs'));
 });
+
+test('production build requires explicit flag and cannot mix sandbox and live', () => {
+  assert.ok(webBuildArgs({MERCADOPAGO_CHECKOUT:'true'}).includes('--dart-define=MERCADOPAGO_CHECKOUT=true'));
+  assert.throws(() => webBuildArgs({MERCADOPAGO_TEST_CHECKOUT:'true',MERCADOPAGO_CHECKOUT:'true'}));
+  assert.throws(() => webBuildArgs({MERCADOPAGO_CHECKOUT:'true',MERCADOPAGO_WORKER_URL:'https://user:secret@invalid.example'}));
+});

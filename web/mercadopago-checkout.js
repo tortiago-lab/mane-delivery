@@ -1,57 +1,90 @@
-/* Tokenized payment form. Secrets, card numbers and CVV never go to Mané. */
+/* The official SDK tokenizes the card. Mané never stores card number or CVV. */
 (()=>{
 'use strict';
 let session,started=false,checking=false,timer;
 const byId=id=>document.getElementById(id);
-const messages={test_seller_required:'As credenciais precisam ser de uma conta vendedora de teste do Mercado Pago.',test_checkout_disabled:'O teste ainda não foi habilitado.',test_configuration_missing:'Falta configurar as credenciais de teste no servidor.',tester_not_authorized:'Esta conta do Mané ainda não foi autorizada para testar.',attempt_in_progress:'Há uma tentativa em verificação. Consulte o resultado sem criar outro pagamento.',price_verification_failed:'O valor do carrinho mudou. Volte ao Mané para conferir.',payer_email_required:'Informe o e-mail da conta compradora de teste.',unauthenticated:'Sua sessão expirou. Volte e abra novamente o pagamento.'};
+const isLive=()=>session?.mode==='production';
+const messages={payment_data_rejected:'O Mercado Pago não aceitou os dados desta tentativa. Cancele o pedido para conferir os dados e tentar outra forma de pagamento.',receiver_not_verified:'A conta recebedora ainda precisa ser validada.',restaurant_not_approved:'Pagamento online indisponível neste restaurante.',checkout_disabled:'Novos pagamentos estão temporariamente desativados. Você pode consultar a tentativa anterior.',production_configuration_missing:'Pagamento online indisponível. Escolha outra forma de pagamento.',test_seller_required:'Use as credenciais de uma conta vendedora de teste.',test_checkout_disabled:'O teste ainda não foi habilitado.',test_configuration_missing:'Falta configurar as credenciais de teste.',tester_not_authorized:'Esta conta do Mané não está autorizada para testar.',attempt_in_progress:'Há um pagamento em verificação. Consulte o resultado antes de tentar novamente.',price_verification_failed:'O valor do pedido mudou. Cancele esta tentativa para conferir o carrinho.',payer_email_required:'Informe o e-mail do comprador.',unauthenticated:'Sua sessão expirou. Reabra o pagamento para consultar o mesmo pedido.',paid_order_requires_refund:'Este pedido já foi pago. Fale com o restaurante para solicitar o estorno.',payment_not_cancelable:'O pagamento está em análise ou já foi aprovado. Confira o resultado antes de cancelar.'};
 function showError(error){byId('message').textContent=messages[error.code]??'Não foi possível consultar o pagamento. Consulte o resultado antes de tentar novamente.';}
 async function api(path,body){
- const response=await fetch(session.workerUrl+'/mercadopago/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+session.token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const headers={Authorization:'Bearer '+session.token,...(body?{'Content-Type':'application/json'}:{})};
+ const device=window.MP_DEVICE_SESSION_ID;
+ if(typeof device==='string'&&/^[A-Za-z0-9_-]{1,200}$/.test(device))headers['X-meli-session-id']=device;
+ const response=await fetch(session.workerUrl+'/mercadopago/'+session.mode+'/'+path,{method:body?'POST':'GET',headers,...(body?{body:JSON.stringify(body)}:{})});
  const data=await response.json();
  if(!response.ok){const e=new Error('Payment service');e.code=data.error;throw e;}
+ if(data.mode!==session.mode)throw new Error('Unexpected payment mode');
  return data;
+}
+function armPolling(data){
+ if(['approved','cancelled','refunded','charged_back'].includes(data.status)){clearInterval(timer);timer=null;}
+ else if(!timer)timer=setInterval(poll,5000);
 }
 function render(data){
  if(data.status==='not_started')return;
- byId('result').hidden=false;
- const titles={approved:'Pagamento de teste aprovado',rejected:'Pagamento de teste recusado',pending:'Aguardando pagamento de teste',in_process:'Pagamento de teste em análise',processing:'Conferindo a tentativa anterior',cancelled:'Pagamento de teste cancelado',refunded:'Pagamento de teste estornado'};
- byId('status').textContent=titles[data.status]??'Pagamento de teste em verificação';
- if(data.status==='approved'){byId('paymentBrick_container').hidden=true;byId('pix').hidden=true;byId('detail').textContent='Confirmação verificada pelo servidor. Nenhum pedido real foi enviado.';clearInterval(timer);}
- if(data.pixCode&&data.status!=='approved'){
+ byId('result').hidden=false;byId('paymentBrick_container').hidden=true;
+ const titles={approved:'Pagamento aprovado',rejected:'Pagamento recusado',pending:'Aguardando pagamento',in_process:'Pagamento em análise',processing:'Conferindo a tentativa anterior',cancelled:'Pagamento cancelado',refunded:'Estorno registrado',charged_back:'Pagamento em contestação',in_mediation:'Pagamento em análise'};
+ byId('status').textContent=(titles[data.status]??'Pagamento em verificação')+(!isLive()?' · teste':'');
+ if(data.requiresReview){
+  byId('status').textContent='Pagamento em conferência';
+  byId('detail').textContent='O pagamento precisa ser conferido pelo restaurante. Acompanhe o pedido e entre em contato pelo chat.';
+  byId('pix').hidden=true;byId('cancel').hidden=true;return;
+ }
+ byId('cancel').hidden=['approved','refunded','charged_back','cancelled'].includes(data.status);
+ if(data.status==='approved'){
+  byId('pix').hidden=true;
+  byId('detail').textContent=isLive()?'Pagamento confirmado. Toque em Acompanhar pedido para ver o andamento.':'Simulação aprovada. Nenhum pedido real foi enviado.';
+  clearInterval(timer);
+ }
+ if(data.status==='cancelled'){byId('pix').hidden=true;byId('detail').textContent='O pedido foi cancelado. Você pode voltar ao carrinho.';clearInterval(timer);}
+ if(data.pixCode&&data.status==='pending'){
   byId('pix').hidden=false;byId('pixCode').value=data.pixCode;
   if(typeof data.pixImage==='string'&&/^[A-Za-z0-9+/=\r\n]+$/.test(data.pixImage))byId('qr').src='data:image/png;base64,'+data.pixImage;
  }
 }
 async function poll(){if(!session||checking)return;checking=true;try{render(await api('status?orderId='+encodeURIComponent(session.orderId)));}catch(e){showError(e);}finally{checking=false;}}
+async function loadScript(src){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=reject;document.head.append(script);});}
 async function initialize(){
  try{
   const config=await api('config?orderId='+encodeURIComponent(session.orderId));
-  if(config.mode!=='test')throw new Error('Unexpected mode');
-  await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://sdk.mercadopago.com/js/v2';script.onload=resolve;script.onerror=reject;document.head.append(script);});
+  byId('notice').textContent=isLive()?'Pague com Pix ou cartão. A confirmação aparece automaticamente.':'Ambiente de teste: use somente dados e cartões de teste do Mercado Pago. Nenhum pedido real será enviado.';
+  byId('cancel').hidden=false;
+  const previous=await api('status?orderId='+encodeURIComponent(session.orderId));
+  if(previous.status!=='not_started'){render(previous);armPolling(previous);return;}
+  await loadScript('https://sdk.mercadopago.com/js/v2');
+  if(isLive()){
+   const security=document.createElement('script');security.src='https://www.mercadopago.com/v2/security.js';security.setAttribute('view','checkout');document.head.append(security);
+  }
   const mp=new window.MercadoPago(config.publicKey,{locale:'pt-BR'});
+  const name=typeof config.payer?.name==='string'?config.payer.name.trim().split(/\s+/):[];
+  const payer={...(config.payer?.email?{email:config.payer.email}:{}),...(name.length?{firstName:name[0],lastName:name.slice(1).join(' ')}:{})};
   await mp.bricks().create('payment','paymentBrick_container',{
-   initialization:{amount:config.amount},
+   initialization:{amount:config.amount,...(Object.keys(payer).length?{payer}:{})},
    customization:{paymentMethods:{creditCard:'all',debitCard:'all',bankTransfer:'all',maxInstallments:12}},
-   callbacks:{onReady:()=>{byId('message').textContent='Escolha Pix ou cartão para simular o pagamento.';},
-    onError:()=>{byId('message').textContent='Confira os dados de teste ou reabra o pagamento.';},
+   callbacks:{onReady:()=>{byId('message').textContent=isLive()?'Escolha Pix ou cartão para pagar.':'Escolha Pix ou cartão para simular o pagamento.';},
+    onError:()=>{byId('message').textContent='Confira os dados ou reabra este pagamento.';},
     onSubmit:async({formData})=>{
-     // No automatic POST retries: the server retains the idempotent attempt.
      byId('message').textContent='Consultando o Mercado Pago…';
-     try{const payment=await api('payments',{orderId:session.orderId,formData});render(payment);byId('paymentBrick_container').hidden=true;timer??=setInterval(poll,5000);}
-     catch(e){showError(e);byId('result').hidden=false;throw e;}
+     try{const result=await api('payments',{orderId:session.orderId,formData});render(result);armPolling(result);}
+     catch(e){showError(e);byId('result').hidden=false;armPolling({status:'processing'});throw e;}
     }}
   });
-  await poll();timer??=setInterval(poll,5000);
- }catch(e){showError(e);}
+ }catch(e){showError(e);byId('result').hidden=false;byId('cancel').hidden=false;}
 }
 window.addEventListener('message',event=>{
  if(event.source!==window.parent||event.origin!==window.location.origin||started)return;
  let data;try{data=typeof event.data==='string'?JSON.parse(event.data):null;}catch{return;}
  if(data?.type!=='mane:mercadopago:init'||typeof data.token!=='string'||!data.token||!(/^[A-Za-z0-9_-]{1,128}$/.test(data.orderId??'')))return;
+ data.mode??='test';if(!['test','production'].includes(data.mode))return;
  try{const url=new URL(data.workerUrl);if(url.origin!==data.workerUrl||url.protocol!=='https:')return;}catch{return;}
  session=data;started=true;initialize();
 });
 byId('refresh').addEventListener('click',poll);
+byId('cancel').addEventListener('click',async()=>{
+ if(!session||checking||!window.confirm('Cancelar este pagamento e o pedido?'))return;
+ checking=true;
+ try{render(await api('cancel',{orderId:session.orderId}));}catch(e){showError(e);}finally{checking=false;}
+});
 byId('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(byId('pixCode').value);byId('copy').textContent='Copiado';}catch{byId('pixCode').select();}});
 window.addEventListener('pagehide',()=>{clearInterval(timer);session=null;});
 if(window.parent!==window)window.parent.postMessage(JSON.stringify({type:'mane:mercadopago:ready'}),window.location.origin);

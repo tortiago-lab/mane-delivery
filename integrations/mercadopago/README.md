@@ -1,4 +1,9 @@
-# Mercado Pago — Checkout Transparente em ambiente de teste
+# Mercado Pago — Checkout Transparente
+
+O fluxo de produção também foi preparado e permanece OFF. Consulte
+[Preparação de produção](PRODUCAO.md) para configurações e limites.
+
+## Ambiente de teste
 
 Esta entrega prepara a API Pagamentos e o Payment Brick para uma única conta
 recebedora de teste. **Não está habilitada para pagamentos reais nem conecta
@@ -50,8 +55,8 @@ No cliente local, aplicar somente os arquivos revisados com o instalador:
 
 ```powershell
 git fetch origin main
-cmd /c "git show FETCH_HEAD:scripts/aplicar-mercadopago-teste-local.mjs > aplicar-mercadopago-teste-local.mjs"
-node .\aplicar-mercadopago-teste-local.mjs
+cmd /c "git show FETCH_HEAD:scripts/aplicar-mercadopago-producao-local.mjs > aplicar-mercadopago-producao-local.mjs"
+node .\aplicar-mercadopago-producao-local.mjs
 ```
 
 Interromper se qualquer comando falhar. O instalador recusa edições locais
@@ -85,8 +90,9 @@ após timeout, a consulta recupera a tentativa pelo identificador externo.
 Não recriar cobranças enquanto o resultado anterior estiver incerto.
 
 Uma aprovação aparece como **Pago (teste)**, sem liberação de produção.
-A implementação ainda não contempla ativação real, estornos operacionais,
-conexão multi-restaurante/OAuth ou aplicativos móveis nativos. Cada uma dessas
+O modo de teste não habilita recebimentos reais. A preparação de produção e
+estorno integral está em PRODUCAO.md; conexão multi-restaurante/OAuth e
+aplicativos móveis nativos permanecem fora do escopo. Cada uma dessas
 etapas precisa de implementação/validação própria antes de liberar recebimentos.
 
 ## Verificações realizadas sem credenciais reais

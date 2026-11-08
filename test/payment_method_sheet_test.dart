@@ -8,6 +8,7 @@ void main() {
     bool visible = true,
     bool enabled = false,
     bool mercadoPago = false,
+    bool mercadoPagoLive = false,
     ValueChanged<String?>? onResult,
   }) async {
     await tester.pumpWidget(
@@ -22,6 +23,7 @@ void main() {
                   builder: (_) => PaymentMethodSheet(
                     selectedMethod: null,
                     mercadoPagoTestAvailable: mercadoPago,
+                    mercadoPagoAvailable: mercadoPagoLive,
                     infinitePayVisible: visible,
                     infinitePayEnabled: enabled,
                     infinitePayMessage: enabled
@@ -123,6 +125,27 @@ void main() {
       await tester.tap(find.text('Mercado Pago (teste)'));
       await tester.pumpAndSettle();
       expect(result, 'Mercado Pago (teste)');
+    },
+  );
+  testWidgets(
+    'produção mostra Mercado Pago somente quando autorizado e preserva Pix manual',
+    (tester) async {
+      String? result;
+      await openSheet(
+        tester,
+        visible: false,
+        mercadoPagoLive: true,
+        onResult: (value) => result = value,
+      );
+      expect(find.text('Mercado Pago (teste)'), findsNothing);
+      expect(find.text('Pix'), findsOneWidget);
+      expect(
+        find.text('Pix ou cartão · confirmação automática'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Mercado Pago'));
+      await tester.pumpAndSettle();
+      expect(result, 'Mercado Pago');
     },
   );
 }

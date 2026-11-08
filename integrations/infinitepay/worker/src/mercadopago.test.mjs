@@ -18,34 +18,46 @@ const form={payment_method_id:'pix',payer:{email:'test_buyer@example.com'}};
 const req=(path,body)=>new Request('https://worker.example/mercadopago/'+path,{method:body?'POST':'GET',headers:{origin:'https://mane.example',authorization:'Bearer '+token,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
 async function mocked(options,run){
  const previous=globalThis.fetch;
- const seen={charges:[],commits:[],requests:[],providerPayment:{...payment,...options.payment},order:doc('mercadopago_test_orders','order-mp',{...order,...options.order}),attempt:null};
+ const seen={charges:[],commits:[],requests:[],providerPayment:{...payment,...(options.production?{live_mode:true}:{}),...options.payment},order:doc(options.production?'pedidos':'mercadopago_test_orders','order-mp',{...order,...(options.production?{paymentMethod:'Mercado Pago',testMode:false}:{}),...options.order}),attempt:null};
  globalThis.fetch=async(input,opts={})=>{
   const url=String(input);seen.requests.push(url);
   if(url.includes('www.googleapis.com/service_accounts/v1/jwk/'))return json({keys:[jwk]});
   if(url==='https://oauth2.googleapis.com/token')return json({access_token:'fixture-firebase'});
-  if(url==='https://api.mercadopago.com/users/me')return json(options.seller??{id:42,tags:['test_user']});
-  if(url.endsWith('/documents/mercadopago_test_orders/order-mp'))return json(seen.order);
-  if(url.endsWith('/documents/restaurantes/pizza-floripa'))return json(doc('restaurantes','pizza-floripa',{active:true,deliveryFees:{Centro:5}}));
+  if(url==='https://api.mercadopago.com/users/me')return json(options.seller??{id:42,country_id:'BR',tags:options.production?[]:['test_user']});
+  if(url.endsWith('/documents/mercadopago_test_orders/order-mp')||url.endsWith('/documents/pedidos/order-mp'))return json(seen.order);
+  if(url.endsWith('/documents/restaurantes/pizza-floripa'))return json(doc('restaurantes','pizza-floripa',{active:true,deliveryFees:{Centro:5},...(options.production?{mercadoPagoEnabled:true,mercadoPagoCollectorId:'42'}:{}),...options.restaurant}));
   if(url.endsWith('/documents/customer_profiles/buyer'))return json(doc('customer_profiles','buyer',{address:{neighborhood:'Centro'}}));
   if(url.endsWith('/documents:runQuery'))return json([{document:doc('produtos','sku',{restaurantId:'pizza-floripa',name:'Produto',price:20})}]);
-  if(url.endsWith('/documents/mercadopago_test_payments/order-mp'))return seen.attempt?json(seen.attempt):json({},404);
+  if(url.endsWith('/documents/mercadopago_test_payments/order-mp')||url.endsWith('/documents/mercadopago_payments/order-mp'))return seen.attempt?json(seen.attempt):json({},404);
   if(url.endsWith('/documents:commit')){
    const {writes}=JSON.parse(opts.body);seen.commits.push(writes);
    if(options.conflict)return json({},409);
    for(const w of writes){
-    if(w.update.name.includes('/mercadopago_test_payments/')){
+    if(w.update.name.includes('/mercadopago_test_payments/')||(options.production&&w.update.name.includes('/mercadopago_payments/'))){
      if(!seen.attempt)seen.attempt={name:w.update.name,fields:{},updateTime:'2026-11-08T00:00:00.001Z'};
      Object.assign(seen.attempt.fields,w.update.fields);
-    }else if(w.update.name.includes('/mercadopago_test_orders/'))Object.assign(seen.order.fields,w.update.fields);
+    }else if(w.update.name.includes('/mercadopago_test_orders/')||(options.production&&w.update.name.includes('/pedidos/')))Object.assign(seen.order.fields,w.update.fields);
     else throw Error('Writes outside test collections');
    }return json({});
   }
   if(url==='https://api.mercadopago.com/v1/payments'){
-   assert.equal(opts.headers['X-Idempotency-Key'],'mane-mp-test-order-mp');seen.charges.push(JSON.parse(opts.body));
-   if(options.timeout)throw Error('fixture timeout');return json(seen.providerPayment);
+   assert.equal(opts.headers['X-Idempotency-Key'],options.production?'mane-mp-live-order-mp':'mane-mp-test-order-mp');seen.charges.push(JSON.parse(opts.body));
+   if(options.timeout)throw Error('fixture timeout');if(options.rejectRequest)return json({message:'fixture validation'},400);return json(seen.providerPayment);
   }
-  if(url.startsWith('https://api.mercadopago.com/v1/payments/search?'))return json({results:options.recovery?[{...payment,...options.payment}]:[]});
-  if(url==='https://api.mercadopago.com/v1/payments/100')return json(seen.providerPayment);
+  if(url.startsWith('https://api.mercadopago.com/v1/payments/search?'))return json({results:options.recovery?[seen.providerPayment]:[]});
+  if(url==='https://api.mercadopago.com/v1/payments/100'){
+   if(opts.method==='PUT')seen.providerPayment.status=options.cancelRace?'approved':'cancelled';
+   return json(seen.providerPayment);
+  }
+  if(url.endsWith('/documents/admin_users/buyer'))return options.admin?json(doc('admin_users','buyer',options.admin)):json({},404);
+  if(url.endsWith('/documents/restaurant_users/buyer'))return options.manager?json(doc('restaurant_users','buyer',options.manager)):json({},404);
+  if(url.endsWith('/documents/restaurant_users/pizza-floripa'))return json({},404);
+  if(url==='https://api.mercadopago.com/v1/payments/100/refunds'){
+   seen.refunds=(seen.refunds??0)+1;
+   assert.equal(opts.headers['X-Idempotency-Key'],'mane-mp-refund-order-mp');
+   if(!options.refundPending){seen.providerPayment.status='refunded';seen.providerPayment.transaction_amount_refunded=25;}
+   return json({id:700,status:'approved'});
+  }
   throw Error('Unexpected synthetic request: '+url);
  };
  try{await run(seen);}finally{globalThis.fetch=previous;}
@@ -97,4 +109,87 @@ test('signed webhook still verifies the provider before confirming',async()=>moc
 test('card payment forwards SDK token instead of card number or security code',async()=>mocked({},async seen=>{
  const r=await worker.fetch(req('payments',{orderId:'order-mp',formData:{payment_method_id:'visa',token:'fixture-card-token',installments:1,card_number:'DO_NOT_FORWARD',security_code:'DO_NOT_FORWARD',payer:{email:'fixture@example.com',identification:{type:'CPF',number:'12345678909'}}}}),env);
  assert.equal(r.status,200);assert.equal(seen.charges[0].token,'fixture-card-token');assert.equal(seen.charges[0].card_number,undefined);assert.equal(seen.charges[0].security_code,undefined);
+}));
+
+const liveEnv={...env,MERCADOPAGO_MODE:'production',MERCADOPAGO_ENABLED:'true',MERCADOPAGO_ACCESS_TOKEN:'APP_USR-production-fixture',MERCADOPAGO_PUBLIC_KEY:'APP_USR-public-fixture',MERCADOPAGO_COLLECTOR_ID:'42',MERCADOPAGO_WEBHOOK_SECRET:'live-fixture-secret'};
+const pay=()=>req('payments',{orderId:'order-mp',formData:form});
+const manager={role:'restaurant',restaurantId:'pizza-floripa',active:true};
+
+test('production stays blocked without explicit flag and complete account/webhook configuration',async()=>{
+ for(const patch of [{MERCADOPAGO_ENABLED:'false'},{MERCADOPAGO_WEBHOOK_SECRET:''},{MERCADOPAGO_COLLECTOR_ID:''},{MERCADOPAGO_ACCESS_TOKEN:''}])await mocked({production:true},async seen=>{
+  assert.equal((await worker.fetch(pay(),{...liveEnv,...patch})).status,503);assert.equal(seen.charges.length,0);
+ });
+});
+test('production requires admin-approved restaurant and exact receiver account',async()=>{
+ for(const options of [{restaurant:{mercadoPagoEnabled:false}},{restaurant:{mercadoPagoCollectorId:'999'}},{seller:{id:999,tags:[],country_id:'BR'}},{seller:{id:42,tags:[],country_id:'US'}},{seller:{id:42,tags:['test_user']}}])await mocked({production:true,...options},async seen=>{
+  const response=await worker.fetch(pay(),liveEnv);assert.equal(response.status,403);assert.equal(seen.charges.length,0);
+ });
+});
+test('production atomically locks order before charging and releases it only after verification',async()=>mocked({production:true},async seen=>{
+ const r=await worker.fetch(pay(),liveEnv);assert.equal(r.status,200);assert.equal((await r.json()).mode,'production');
+ assert.equal(seen.commits[0].length,2);
+ assert.equal(seen.order.fields.paymentProvider.stringValue,'mercadopago');assert.equal(seen.order.fields.paymentStatus.stringValue,'Pago');assert.equal(seen.order.fields.status.stringValue,'Aguardando confirmação');
+ assert.equal(seen.charges[0].notification_url,'https://worker.example/mercadopago/webhook/production');
+ // Replaying approval must not reset a restaurant's preparation progress.
+ seen.order.fields.status=field('Preparando');
+ await worker.fetch(req('status?orderId=order-mp'),liveEnv);assert.equal(seen.order.fields.status.stringValue,'Preparando');
+ assert.equal(seen.charges.length,1);
+}));
+test('production rejects sandbox responses and forged totals without marking paid',async()=>{
+ for(const patch of [{live_mode:false},{collector_id:99},{transaction_amount:1}])await mocked({production:true,payment:patch},async seen=>{
+  assert.equal((await worker.fetch(pay(),liveEnv)).status,409);assert.equal(seen.order.fields.paymentStatus.stringValue,'Aguardando pagamento');
+ });
+});
+test('production commit conflict prevents any provider charge',async()=>mocked({production:true,conflict:true},async seen=>{
+ assert.equal((await worker.fetch(pay(),liveEnv)).status,409);assert.equal(seen.charges.length,0);
+}));
+test('production reconciliation remains available after new charges are switched off',async()=>mocked({production:true,payment:{status:'pending'}},async seen=>{
+ await worker.fetch(pay(),liveEnv);seen.providerPayment.status='approved';
+ const r=await worker.fetch(req('status?orderId=order-mp'),{...liveEnv,MERCADOPAGO_ENABLED:'false'});
+ assert.equal(r.status,200);assert.equal(seen.order.fields.paymentStatus.stringValue,'Pago');assert.equal(seen.charges.length,1);
+}));
+test('production cancellation verifies provider cancellation before canceling the order',async()=>mocked({production:true,payment:{status:'pending'}},async seen=>{
+ await worker.fetch(pay(),liveEnv);
+ assert.equal((await worker.fetch(req('cancel',{orderId:'order-mp'}),liveEnv)).status,200);
+ assert.equal(seen.order.fields.status.stringValue,'Cancelado');assert.equal(seen.providerPayment.status,'cancelled');
+}));
+test('approved money arriving after cancellation is flagged without reopening fulfillment',async()=>mocked({production:true,payment:{status:'pending'}},async seen=>{
+ await worker.fetch(pay(),liveEnv);seen.order.fields.status=field('Cancelado');seen.providerPayment.status='approved';
+ const r=await worker.fetch(req('status?orderId=order-mp'),liveEnv);assert.equal((await r.json()).requiresReview,true);
+ assert.equal(seen.order.fields.status.stringValue,'Cancelado');assert.equal(seen.order.fields.mercadoPagoReconciliationStatus.stringValue,'review_required');
+}));
+test('buyer cannot refund a production payment',async()=>mocked({production:true},async seen=>{
+ await worker.fetch(pay(),liveEnv);const r=await worker.fetch(req('refund',{orderId:'order-mp'}),liveEnv);
+ assert.equal(r.status,403);assert.equal(seen.refunds,undefined);
+}));
+test('restaurant refund is verified and idempotent; replay cannot reopen the canceled order',async()=>mocked({production:true,manager},async seen=>{
+ await worker.fetch(pay(),liveEnv);
+ assert.equal((await worker.fetch(req('refund',{orderId:'order-mp'}),liveEnv)).status,200);
+ assert.equal(seen.order.fields.paymentStatus.stringValue,'Estornado');assert.equal(seen.order.fields.status.stringValue,'Cancelado');assert.equal(seen.refunds,1);
+ assert.equal((await worker.fetch(req('refund',{orderId:'order-mp'}),liveEnv)).status,200);assert.equal(seen.refunds,1);
+ const r=await worker.fetch(req('status?orderId=order-mp'),liveEnv);assert.equal((await r.json()).requiresReview,undefined);
+ assert.equal(seen.order.fields.status.stringValue,'Cancelado');
+}));
+test('unconfirmed refund leaves order paid and visible for reconciliation',async()=>mocked({production:true,manager,refundPending:true},async seen=>{
+ await worker.fetch(pay(),liveEnv);const r=await worker.fetch(req('refund',{orderId:'order-mp'}),liveEnv);
+ assert.equal(r.status,409);assert.equal((await r.json()).error,'refund_pending');assert.equal(seen.order.fields.paymentStatus.stringValue,'Pago');assert.equal(seen.order.fields.status.stringValue,'Aguardando confirmação');
+}));
+test('production webhook verifies current account and can process while test mode is selected',async()=>mocked({production:true,payment:{status:'pending'}},async seen=>{
+ await worker.fetch(pay(),liveEnv);seen.providerPayment.status='approved';
+ const ts=String(Math.floor(Date.now()/1000)),rid='production-webhook';
+ const v1=createHmac('sha256',liveEnv.MERCADOPAGO_WEBHOOK_SECRET).update(`id:100;request-id:${rid};ts:${ts};`).digest('hex');
+ const request=new Request('https://worker.example/mercadopago/webhook/production?data.id=100',{method:'POST',headers:{'x-request-id':rid,'x-signature':`ts=${ts},v1=${v1}`},body:JSON.stringify({type:'payment',data:{id:100}})});
+ const r=await worker.fetch(request,{...liveEnv,MERCADOPAGO_MODE:'test',MERCADOPAGO_ENABLED:'false'});assert.equal(r.status,200);assert.equal(seen.order.fields.paymentStatus.stringValue,'Pago');
+}));
+test('explicit production status keeps old charges accessible while default mode changes',async()=>mocked({production:true,payment:{status:'pending'}},async seen=>{
+ await worker.fetch(pay(),liveEnv);seen.providerPayment.status='approved';
+ const r=await worker.fetch(req('production/status?orderId=order-mp'),{...liveEnv,MERCADOPAGO_MODE:'test',MERCADOPAGO_ENABLED:'false'});
+ assert.equal(r.status,200);assert.equal((await r.json()).mode,'production');assert.equal(seen.order.fields.paymentStatus.stringValue,'Pago');
+}));
+
+test('provider validation error cannot charge twice and remains cancelable',async()=>mocked({production:true,rejectRequest:true},async seen=>{
+ const r=await worker.fetch(pay(),liveEnv);assert.equal(r.status,400);assert.equal((await r.json()).error,'payment_data_rejected');
+ const poll=await worker.fetch(req('production/status?orderId=order-mp'),liveEnv);assert.equal((await poll.json()).status,'rejected');
+ await worker.fetch(pay(),liveEnv);assert.equal(seen.charges.length,1);
+ const canceled=await worker.fetch(req('production/cancel',{orderId:'order-mp'}),liveEnv);assert.equal(canceled.status,200);assert.equal(seen.order.fields.status.stringValue,'Cancelado');
 }));

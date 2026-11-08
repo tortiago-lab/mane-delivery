@@ -142,7 +142,9 @@ service cloud.firestore {
           'infinitePayOrderNsu',
           'infinitePayTransactionNsu',
           'infinitePayCaptureMethod',
-          'infinitePayConfirmedAt'
+          'infinitePayConfirmedAt',
+          'mercadoPagoAttemptId', 'mercadoPagoPaymentId', 'mercadoPagoConfirmedAt',
+          'mercadoPagoReconciliationStatus', 'mercadoPagoRefundedCents', 'mercadoPagoRefundId'
         ]) &&
         (
           (
@@ -165,13 +167,14 @@ service cloud.firestore {
             )
           ) ||
           (
-            request.resource.data.paymentMethod == 'InfinitePay' &&
+            request.resource.data.paymentMethod in ['InfinitePay', 'Mercado Pago'] &&
             request.resource.data.status == 'Aguardando pagamento' &&
             request.resource.data.paymentStatus == 'Aguardando pagamento'
           ) ||
           (
             request.resource.data.paymentMethod != 'Pix' &&
             request.resource.data.paymentMethod != 'InfinitePay' &&
+            request.resource.data.paymentMethod != 'Mercado Pago' &&
             request.resource.data.status == 'Aguardando confirmação' &&
             request.resource.data.paymentStatus == 'Pagamento na entrega'
           )
@@ -412,17 +415,19 @@ service cloud.firestore {
           // payment has been committed by the Worker. Prevents forged "Pago"
           // before a checkout attempt has attached paymentProvider.
           (
-            resource.data.get('paymentMethod', '') != 'InfinitePay' ||
+            !(resource.data.get('paymentMethod', '') in ['InfinitePay', 'Mercado Pago']) ||
             resource.data.paymentStatus == 'Pago'
           ) &&
           (
-            resource.data.get('paymentProvider', '') != 'infinitepay' &&
-            resource.data.get('paymentMethod', '') != 'InfinitePay' ||
+            !(resource.data.get('paymentProvider', '') in ['infinitepay', 'mercadopago']) &&
+            !(resource.data.get('paymentMethod', '') in ['InfinitePay', 'Mercado Pago']) ||
             (
               request.resource.data.paymentStatus == resource.data.paymentStatus &&
               !request.resource.data.diff(resource.data).affectedKeys().hasAny(['pixPaymentConfirmedAt'])
             )
           ) &&
+          (resource.data.get('paymentMethod', '') != 'Mercado Pago' || request.resource.data.status != 'Cancelado') &&
+          resource.data.get('mercadoPagoReconciliationStatus', '') != 'review_required' &&
           validOrderTransition()
         );
 
@@ -460,6 +465,10 @@ service cloud.firestore {
         request.resource.data.total >= 1 &&
         request.resource.data.createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    match /mercadopago_payments/{paymentId} {
+      allow read, write: if false;
     }
 
     match /mercadopago_test_payments/{paymentId} {
@@ -594,6 +603,8 @@ service cloud.firestore {
       allow create: if isAdmin() ||
         (managesRestaurant(restaurantId) &&
          request.resource.data.get('infinitePayEnabled', false) == false &&
+         request.resource.data.get('mercadoPagoEnabled', false) == false &&
+         !request.resource.data.keys().hasAny(['mercadoPagoCollectorId']) &&
          !request.resource.data.keys().hasAny(['infinitePayVerifiedHandle']));
 
       allow update: if isAdmin() ||
@@ -601,7 +612,9 @@ service cloud.firestore {
          request.resource.data.get('infinitePayEnabled', false) ==
            resource.data.get('infinitePayEnabled', false) &&
          request.resource.data.get('infinitePayVerifiedHandle', '') ==
-           resource.data.get('infinitePayVerifiedHandle', ''));
+           resource.data.get('infinitePayVerifiedHandle', '') &&
+         request.resource.data.get('mercadoPagoEnabled', false) == resource.data.get('mercadoPagoEnabled', false) &&
+         request.resource.data.get('mercadoPagoCollectorId', '') == resource.data.get('mercadoPagoCollectorId', ''));
 
       allow delete: if isAdmin() || managesRestaurant(restaurantId);
     }

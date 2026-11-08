@@ -9,9 +9,11 @@ class MercadoPagoForm extends StatefulWidget {
     super.key,
     required this.orderId,
     required this.workerUrl,
+    this.mode = 'test',
   });
   final String orderId;
   final String workerUrl;
+  final String mode;
   @override
   State<MercadoPagoForm> createState() => _MercadoPagoFormState();
 }
@@ -54,6 +56,7 @@ class _MercadoPagoFormState extends State<MercadoPagoForm> {
           'orderId': widget.orderId,
           'workerUrl': widget.workerUrl,
           'token': token,
+          'mode': widget.mode,
         }).toJS,
         web.window.location.origin.toJS,
       );
@@ -85,12 +88,14 @@ class _MercadoPagoFormState extends State<MercadoPagoForm> {
       onElementCreated: (element) {
         final frame = element as web.HTMLIFrameElement;
         _frame = frame;
-        frame.title = 'Pagamento de teste Mercado Pago';
+        frame.title = widget.mode == 'production'
+            ? 'Pagamento Mercado Pago'
+            : 'Pagamento de teste Mercado Pago';
         frame.style.border = '0';
         frame.style.width = '100%';
         frame.style.height = '100%';
         frame.setAttribute('allow', 'payment');
-        frame.src = Uri.base.resolve('mercadopago-checkout.html').toString();
+        frame.src = Uri.base.resolve('/mercadopago-checkout.html').toString();
       },
     );
   }

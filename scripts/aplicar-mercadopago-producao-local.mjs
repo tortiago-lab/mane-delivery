@@ -1,0 +1,136 @@
+// Applies reviewed client files only; no backup, commit, build or deployment.
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {existsSync,readFileSync,writeFileSync,unlinkSync,mkdirSync,realpathSync} from 'node:fs';
+import {resolve,dirname} from 'node:path';
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
+const root=git('rev-parse','--show-toplevel').trim();process.chdir(root);
+const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
+const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
+const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
+const files=[
+  [
+    "firestore.rules",
+    [
+      "80ca8babb65c5f5bb6675b5459fb346d0263eab2b32ff2eb7e4ed2f3542bdc7c",
+      "6d584be99722ad980af04751ab83fe5f8f20c832c71f0cd5e044025e14ce7562"
+    ]
+  ],
+  [
+    "lib/screens/checkout/checkout_screen.dart",
+    [
+      "71f08cc9a03f9b5f1c0e0767192987dab41832fec042f74f0f72ab10c433e3ca",
+      "5136efc48bed1f85f3c318d89a5ce5b468177564ab9c1f33098d2540425c7a78"
+    ]
+  ],
+  [
+    "lib/screens/checkout/mercadopago_test_screen.dart",
+    [
+      "9f5d86ea70fc99e3edcdcd9843b7ac94a7814ac1382b648fdec659bdd4e5311f"
+    ]
+  ],
+  [
+    "lib/screens/orders/order_tracking_screen.dart",
+    [
+      "44502876a5be63539028bfcbada229184055faddf1ecd5bc004d1f3ed8b13656"
+    ]
+  ],
+  [
+    "lib/services/firebase_order_service.dart",
+    [
+      "38cb5316162df6297de8a4d97c833b331741850fc908f0e5e5c12db9ad4ca24d",
+      "fbc06fd60de54dc263c0a1a2e51be85810a03424198f733dba93a16b86bcbfca"
+    ]
+  ],
+  [
+    "lib/services/pending_infinitepay_order_store.dart",
+    [
+      "7c2c896ebb15c1c422952ecc60b89693663c42e6decabcd1a7ce37c49631a593",
+      "6e27ff3550c4967c18f02e1ef216a09888103168716a5e742a65b0d7d3e0e517"
+    ]
+  ],
+  [
+    "lib/services/mercadopago_checkout_service.dart",
+    [
+      "c8f7bd75560efd475b33de7f0c6ab146971f5494ebb53bd82bb80d840af3e98e"
+    ]
+  ],
+  [
+    "lib/services/infinitepay_checkout_service.dart",
+    [
+      "e4989fa3af3d7f500aec946a5d464643873cc620b2e4d3c8814fec79bd628f7e"
+    ]
+  ],
+  [
+    "lib/widgets/checkout/payment_method_sheet.dart",
+    [
+      "bc9f8d145170967205eac5dbd41a687a409b6168c99ee95921b25ce8d21fbf4d",
+      "0ec01a694d2e660844f7f285b6e0c977b2fcf583ab6c80e4de4548b9c973b9e6"
+    ]
+  ],
+  [
+    "lib/widgets/checkout/mercadopago_form.dart",
+    [
+      "474724c6a91b92ac4f1acd922ba55663338829432c0a149bc65ad5955a0b237b"
+    ]
+  ],
+  [
+    "lib/widgets/checkout/mercadopago_form_stub.dart",
+    [
+      "1e79438eed6b151c479055354fff2298847a2752346626efd7d2e04079901539"
+    ]
+  ],
+  [
+    "lib/widgets/checkout/mercadopago_form_web.dart",
+    [
+      "065acf1fdb965194dc99b7f127355e10658c6a5d0952211ea4659a53e7ea436c"
+    ]
+  ],
+  [
+    "scripts/infinitepay-build-config.mjs",
+    [
+      "b2bd768ba849ec1b5f9e2ce399e827cfb37bf35195baa75628c858768fe6fa3f",
+      "1bffebf515f6f56be4116efe0d1b6cf94de3c998cf01fbc225e94ad541b14bb1"
+    ]
+  ],
+  [
+    "pubspec.yaml",
+    [
+      "a4175898cad2fb934ea6b1338473d3d2d9b5ed92d39cea88afa779e20602af10",
+      "eb864f345eb28c42b56bc3304fd2c1ee2cbdfce690cc790f272f29d72d2bb781"
+    ]
+  ],
+  [
+    "pubspec.lock",
+    [
+      "349aeae4e40f86a3fd23f0c822991847e9f30dcef52ca915fc825530b3060549",
+      "93f35a733a107414d797ae1762f41ae078785bfda90db280fb1c4c1d45fbfeab"
+    ]
+  ],
+  [
+    "web/mercadopago-checkout.html",
+    [
+      "177742803e0e24f3b4270c86a3ba3d11362ef72f5831553f0ba173d3ccb8766e"
+    ]
+  ],
+  [
+    "web/mercadopago-checkout.js",
+    [
+      "eff22643cca48a686abed312bc196cf907fc5d1f97d8f575c106c928c5ec6424"
+    ]
+  ]
+];
+const plans=[];
+for(const [path,accepted] of files){
+ const file=resolve(root,path),target=git('show',source+':'+path);
+ if(existsSync(file)&&(process.platform==='win32'?realpathSync(file).toLowerCase()!==file.toLowerCase():realpathSync(file)!==file))throw Error('Link simbolico recusado: '+path);
+ const previous=existsSync(file)?readFileSync(file):null;
+ if(previous&&hash(previous.toString('utf8'))===hash(target))continue;
+ if(previous&&!accepted.includes(hash(previous.toString('utf8'))))throw Error('Arquivo local precisa ser preservado: '+path+'. Nada foi aplicado.');
+ if(!previous&&accepted.length&&!path.startsWith('web/mercadopago')&&!path.includes('mercadopago'))throw Error('Arquivo ausente: '+path+'. Nada foi aplicado.');
+ const crlf=previous?.includes(Buffer.from('\r\n'));
+ plans.push({file,previous,data:Buffer.from(crlf?normalize(target).replaceAll('\n','\r\n'):normalize(target))});
+}
+try{for(const p of plans){mkdirSync(dirname(p.file),{recursive:true});writeFileSync(p.file,p.data);}}
+catch(error){for(const p of plans){if(p.previous)writeFileSync(p.file,p.previous);else if(existsSync(p.file))unlinkSync(p.file);}throw error;}
+process.stdout.write('Fluxo Mercado Pago preparado: '+plans.length+' arquivo(s). Nenhuma cobranca, build ou publicacao realizada.\n');

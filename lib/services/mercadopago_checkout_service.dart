@@ -4,6 +4,10 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 class MercadoPagoCheckoutService {
+  static const enabled = bool.fromEnvironment(
+    'MERCADOPAGO_CHECKOUT',
+    defaultValue: false,
+  );
   static const testEnabled = bool.fromEnvironment(
     'MERCADOPAGO_TEST_CHECKOUT',
     defaultValue: false,
@@ -14,11 +18,11 @@ class MercadoPagoCheckoutService {
         'https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev',
   );
 
-  static Future<bool> available(String restaurantId) async {
-    if (!testEnabled || !kIsWeb) return false;
+  static Future<String?> availableMode(String restaurantId) async {
+    if ((!testEnabled && !enabled) || !kIsWeb) return null;
     try {
       final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) return false;
+      if (token == null) return null;
       final uri = Uri.parse(workerUrl)
           .resolve('/mercadopago/availability')
           .replace(queryParameters: {'restaurantId': restaurantId});
@@ -26,12 +30,15 @@ class MercadoPagoCheckoutService {
           .get(uri, headers: {'Authorization': 'Bearer $token'})
           .timeout(const Duration(seconds: 8));
       final data = jsonDecode(response.body);
-      return response.statusCode == 200 &&
+      if (response.statusCode == 200 &&
           data is Map &&
-          data['available'] == true &&
-          data['mode'] == 'test';
+          data['available'] == true) {
+        if (data['mode'] == 'production' && enabled) return 'production';
+        if (data['mode'] == 'test' && testEnabled) return 'test';
+      }
+      return null;
     } catch (_) {
-      return false;
+      return null;
     }
   }
 }

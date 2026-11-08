@@ -6,6 +6,7 @@ import '../../widgets/order_received_card.dart';
 
 import '../../services/firebase_order_service.dart';
 import '../../services/infinitepay_checkout_service.dart';
+import '../checkout/mercadopago_test_screen.dart';
 import 'order_chat_screen.dart';
 
 class OrderTrackingScreen extends StatelessWidget {
@@ -148,7 +149,21 @@ class OrderTrackingScreen extends StatelessWidget {
     return paymentMethod.trim().toLowerCase() == 'infinitepay';
   }
 
+  bool get _isMercadoPago =>
+      paymentMethod.trim().toLowerCase() == 'mercado pago';
+  bool get _sixSteps => _isPix || _isMercadoPago;
+
   List<_OrderStatus> get _statuses {
+    if (_isMercadoPago) {
+      return [
+        const _OrderStatus(
+          title: 'Aguardando pagamento',
+          description: 'Pague com Pix ou cartão. A confirmação é automática.',
+          icon: Icons.payment_rounded,
+        ),
+        ..._standardStatuses,
+      ];
+    }
     if (_isPix) return _pixStatuses;
     return _isInfinitePay ? _infinitePayStatuses : _standardStatuses;
   }
@@ -162,31 +177,31 @@ class OrderTrackingScreen extends StatelessWidget {
 
       case 'aguardando confirmação do pix':
       case 'aguardando confirmacao do pix':
-        return _isPix ? 1 : 0;
+        return _sixSteps ? 1 : 0;
 
       case 'aguardando confirmação':
       case 'aguardando confirmacao':
       case 'aguardando':
       case 'pendente':
-        return _isPix ? 1 : 0;
+        return _sixSteps ? 1 : 0;
 
       case 'confirmado':
-        return _isPix ? 2 : 1;
+        return _sixSteps ? 2 : 1;
 
       case 'preparando':
       case 'em preparo':
-        return _isPix ? 3 : 2;
+        return _sixSteps ? 3 : 2;
 
       case 'saiu para entrega':
       case 'a caminho':
       case 'em rota':
-        return _isPix ? 4 : 3;
+        return _sixSteps ? 4 : 3;
 
       case 'entregue':
       case 'finalizado':
       case 'concluído':
       case 'concluido':
-        return _isPix ? 5 : 4;
+        return _sixSteps ? 5 : 4;
 
       default:
         return 0;
@@ -242,6 +257,7 @@ class OrderTrackingScreen extends StatelessWidget {
 
     switch (normalized) {
       case 'aguardando pagamento':
+        if (_isMercadoPago) return 'Aguardando pagamento pelo Mercado Pago';
         return _isInfinitePay
             ? 'Aguardando pagamento pela InfinitePay'
             : 'Aguardando seu pagamento Pix';
@@ -396,15 +412,52 @@ class OrderTrackingScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(17, 18, 17, 35),
             child: Column(
               children: [
-                if (showReceipt && !canceled) ...[
+                if (showReceipt &&
+                    !canceled &&
+                    (!_isMercadoPago ||
+                        (data?['paymentStatus'] == 'Pago' &&
+                            data?['mercadoPagoReconciliationStatus'] !=
+                                'review_required'))) ...[
                   OrderReceivedCard(
                     orderId: orderId,
                     awaitingPixConfirmation: _isPix && currentStatus == 1,
                   ),
                   const SizedBox(height: 18),
                 ],
+                if (_isMercadoPago &&
+                    data?['mercadoPagoReconciliationStatus'] ==
+                        'review_required') ...[
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text(
+                        'O pagamento precisa ser conferido pelo restaurante. Entre em contato pelo chat antes de pagar novamente.',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 _buildStatusHeader(currentStatus, canceled, firebaseStatus),
                 const SizedBox(height: 18),
+                if (_isMercadoPago &&
+                    !canceled &&
+                    firebaseStatus.trim().toLowerCase() ==
+                        'aguardando pagamento' &&
+                    data?['mercadoPagoReconciliationStatus'] !=
+                        'review_required') ...[
+                  FilledButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            MercadoPagoPaymentScreen(orderId: _orderDocumentId),
+                      ),
+                    ),
+                    icon: const Icon(Icons.payment_rounded),
+                    label: const Text('Continuar pagamento'),
+                  ),
+                  const SizedBox(height: 18),
+                ],
                 if (_isInfinitePay &&
                     !canceled &&
                     firebaseStatus.trim().toLowerCase() ==
@@ -474,7 +527,9 @@ class OrderTrackingScreen extends StatelessWidget {
       titleColor = primaryColor;
       subtitleColor = const Color(0xFF7A5A16);
       icon = normalizedStatus == 'aguardando pagamento'
-          ? (_isInfinitePay ? Icons.payment_rounded : Icons.pix_rounded)
+          ? ((_isInfinitePay || _isMercadoPago)
+                ? Icons.payment_rounded
+                : Icons.pix_rounded)
           : Icons.hourglass_top_rounded;
     } else if (delivered) {
       cardBackground = const Color(0xFFE7F6EC);
@@ -550,6 +605,9 @@ class OrderTrackingScreen extends StatelessWidget {
       final normalizedStatus = firebaseStatus.trim().toLowerCase();
 
       if (normalizedStatus == 'aguardando pagamento') {
+        if (_isMercadoPago) {
+          return 'A confirmação é automática. Se você já pagou, acompanhe a atualização sem fazer outro pagamento.';
+        }
         if (_isInfinitePay) {
           return 'A confirmação é automática após a InfinitePay verificar '
               'o pagamento. Se você já pagou, aguarde a atualização.';

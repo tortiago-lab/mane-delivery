@@ -225,7 +225,7 @@ export default {
         headers: {
           'Access-Control-Allow-Origin': origin,
           'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-          'Access-Control-Allow-Headers': 'authorization, content-type',
+          'Access-Control-Allow-Headers': 'authorization, content-type, x-meli-session-id',
           'Access-Control-Max-Age': '600',
           'Vary': 'Origin',
         },

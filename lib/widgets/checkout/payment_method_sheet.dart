@@ -12,6 +12,7 @@ class PaymentMethodSheet extends StatelessWidget {
   final bool infinitePayEnabled;
   final String infinitePayMessage;
   final bool mercadoPagoTestAvailable;
+  final bool mercadoPagoAvailable;
 
   const PaymentMethodSheet({
     super.key,
@@ -20,6 +21,7 @@ class PaymentMethodSheet extends StatelessWidget {
     required this.infinitePayEnabled,
     required this.infinitePayMessage,
     this.mercadoPagoTestAvailable = false,
+    this.mercadoPagoAvailable = false,
   });
 
   @override
@@ -73,6 +75,15 @@ class PaymentMethodSheet extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 17),
+                  if (mercadoPagoAvailable) ...[
+                    _buildOption(
+                      context: context,
+                      icon: Icons.payment_rounded,
+                      title: 'Mercado Pago',
+                      subtitle: 'Pix ou cartão · confirmação automática',
+                    ),
+                    const SizedBox(height: 9),
+                  ],
                   if (mercadoPagoTestAvailable) ...[
                     _buildOption(
                       context: context,

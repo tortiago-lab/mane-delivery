@@ -99,6 +99,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Future<OrderRecord>? _orderSubmission;
   Future<void> Function()? _persistDeliveryOrder;
   OrderRecord? _pendingPixOrder;
+  OrderRecord? _pendingMercadoPagoOrder;
 
   @override
   void initState() {
@@ -890,6 +891,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   bool _canEditCheckout() {
+    if (_pendingMercadoPagoOrder != null) {
+      _showMessage(
+        'Retome o pagamento ou cancele pela tela de pagamento antes de alterar este pedido.',
+      );
+      return false;
+    }
     if (_pendingDeliveryOrder == null) return true;
     _showMessage(
       'Este pedido já começou a ser enviado. Toque em Verificar envio '
@@ -899,6 +906,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   String get _primaryCheckoutActionLabel {
+    if (_pendingMercadoPagoOrder != null) return 'Retomar pagamento';
     if (_pendingDeliveryOrder != null) return 'Verificar envio do pedido';
     if (_loadingProfile) {
       return 'Carregando seus dados...';
@@ -922,6 +930,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return 'Escolher pagamento';
     }
 
+    if (_paymentMethod == 'Mercado Pago') return 'Pagar com Pix ou cartão';
     if (_paymentMethod == 'Mercado Pago (teste)') {
       return 'Simular pagamento';
     }
@@ -1095,7 +1104,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // A aprovação pode mudar enquanto o cliente mantém o cardápio aberto.
     // Atualizar ANTES da lista, sem permitir cobrança se a consulta falhar.
     await _loadInfinitePayAvailability();
-    final mercadoPagoTestAvailable = await MercadoPagoCheckoutService.available(
+    final mercadoPagoMode = await MercadoPagoCheckoutService.availableMode(
       widget.restaurantId,
     );
     if (!mounted) return;
@@ -1109,7 +1118,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return PaymentMethodSheet(
-          mercadoPagoTestAvailable: mercadoPagoTestAvailable,
+          mercadoPagoTestAvailable: mercadoPagoMode == 'test',
+          mercadoPagoAvailable: mercadoPagoMode == 'production',
           infinitePayVisible: _infinitePayWorkerUrl.isNotEmpty,
           selectedMethod: _paymentMethod,
           infinitePayEnabled: _infinitePayEnabled,
@@ -1133,6 +1143,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // No Pix, um único toque na opção já inicia o fluxo completo.
     // Não fazemos uma chamada recursiva para _confirmOrder, evitando que o
     // usuário precise selecionar Pix novamente.
+    if (selectedMethod == 'Mercado Pago' && mounted) {
+      await _startMercadoPagoProduction();
+      return;
+    }
     if (selectedMethod == 'Mercado Pago (teste)' && mounted) {
       await _startMercadoPagoTest();
       return;
@@ -1344,6 +1358,139 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return order;
   }
 
+  Future<void> _startMercadoPagoProduction() async {
+    if (!mounted ||
+        _confirmingOrder ||
+        _pixFlowActive ||
+        !MercadoPagoCheckoutService.enabled) {
+      return;
+    }
+    if (_discount > 0) {
+      _showMessage(
+        'Remova o cupom ou escolha outra forma de pagamento.',
+        error: true,
+      );
+      return;
+    }
+    if (!await _requireCompleteProfile() ||
+        !mounted ||
+        !await _ensureDeliveryFeeSelected() ||
+        !mounted) {
+      return;
+    }
+    setState(() => _confirmingOrder = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw StateError('Cliente sem autenticação.');
+      final preferences = await SharedPreferences.getInstance();
+      final signature = jsonEncode({
+        'restaurantId': widget.restaurantId,
+        'total': _total,
+        'address': _deliveryAddress,
+        'description': _deliveryDescriptionController.text.trim(),
+        'items': widget.items
+            .map(
+              (item) => {
+                'id': item.produto.id,
+                'quantity': item.quantidade,
+                'price': item.valorUnitario,
+                'observation': item.observacao,
+                'extras':
+                    item.adicionaisSelecionados
+                        .map((extra) => extra.id)
+                        .toList()
+                      ..sort(),
+              },
+            )
+            .toList(),
+      });
+      final identity = await PendingInfinitePayOrderStore(preferences).reserve(
+        uid: user.uid,
+        restaurantId: widget.restaurantId,
+        cartSignature: signature,
+        namespace: 'mercadopago_live',
+        now: DateTime.now(),
+        createOrderId: () =>
+            FirebaseFirestore.instance.collection('pedidos').doc().id,
+        checkServer: (id) async {
+          final doc = await FirebaseFirestore.instance
+              .collection('pedidos')
+              .doc(id)
+              .get(const GetOptions(source: Source.server));
+          if (!doc.exists) return PendingInfinitePayState.missing;
+          final data = doc.data()!;
+          if (data['customerId'] != user.uid ||
+              data['restaurantId'] != widget.restaurantId ||
+              data['paymentMethod'] != 'Mercado Pago') {
+            throw StateError('Não foi possível conferir o pagamento anterior.');
+          }
+          if (data['status'] == 'Cancelado') {
+            return PendingInfinitePayState.completed;
+          }
+          // Reopen paid/rejected/pending orders, never silently create a second charge.
+          return PendingInfinitePayState.pending;
+        },
+      );
+      final order = OrderRecord(
+        id: '#${identity.orderId}',
+        restaurantName: widget.restaurantName,
+        total: _total,
+        paymentMethod: 'Mercado Pago',
+        deliveryAddress: _deliveryAddress!,
+        createdAt: identity.createdAt,
+        status: OrderStatus.awaitingPayment,
+      );
+      _pendingMercadoPagoOrder = order;
+      await FirebaseOrderService.createOrder(
+        orderId: order.id,
+        restaurantId: widget.restaurantId,
+        restaurantName: widget.restaurantName,
+        items: widget.items,
+        itemCount: widget.itemCount,
+        subtotal: widget.subtotal,
+        deliveryFee: _effectiveDeliveryFee,
+        discount: 0,
+        total: _total,
+        paymentMethod: 'Mercado Pago',
+        deliveryAddress: order.deliveryAddress,
+        deliveryDescription: _deliveryDescriptionController.text.trim(),
+        createdAt: order.createdAt,
+      );
+      try {
+        await OrderStore.addOrder(order);
+      } catch (_) {
+        // The server order and its recovery ID are already saved.
+      }
+      if (!mounted) return;
+      // Leave this checkout route once an online order exists. Returning to the
+      // menu must not convert this pending charge into another payment method.
+      final track = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MercadoPagoPaymentScreen(orderId: identity.orderId),
+        ),
+      );
+      if (!mounted) return;
+      if (track == false) {
+        setState(() {
+          _paymentMethod = null;
+          _pendingMercadoPagoOrder = null;
+        });
+        return;
+      }
+      _openOrderTracking(order);
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'Não foi possível abrir o pagamento. Confira seus pedidos antes de tentar novamente.',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _confirmingOrder = false);
+    }
+  }
+
   Future<void> _startMercadoPagoTest() async {
     if (!mounted ||
         _confirmingOrder ||
@@ -1552,6 +1699,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return;
     }
 
+    if (_pendingMercadoPagoOrder != null) {
+      await _startMercadoPagoProduction();
+      return;
+    }
+
     if (_pendingDeliveryOrder == null) {
       if (_loadingProfile) {
         _showMessage('Aguarde o carregamento do perfil.', error: true);
@@ -1582,6 +1734,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
+      if (_paymentMethod == 'Mercado Pago') {
+        await _startMercadoPagoProduction();
+        return;
+      }
       if (_paymentMethod == 'Mercado Pago (teste)') {
         await _startMercadoPagoTest();
         return;
@@ -1749,6 +1905,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _cancelOrder() async {
+    if (_pendingMercadoPagoOrder != null) {
+      _showMessage(
+        'Cancele pela tela de pagamento para conferir se já houve cobrança.',
+      );
+      await _startMercadoPagoProduction();
+      return;
+    }
     if (!_canEditCheckout()) return;
     if (_confirmingOrder) {
       return;
