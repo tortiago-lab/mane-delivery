@@ -12,5 +12,6 @@
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
-  }
+  },
+  "description": "Checkout InfinitePay do Mane Delivery com publicacao controlada por restaurante."
 }
