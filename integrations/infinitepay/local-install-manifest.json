@@ -10,15 +10,26 @@
     },
     {
       "path": "integrations/infinitepay/PRONTO-PARA-PUBLICAR.md",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "4ab6faa3449552c4a95baea2b6953ba95a3ebc950adc20789d31365c26428547",
+        "598508cc8d8a99f49410564cff1e1a43dd602036dd248c27c55dffda133fea6a"
+      ]
     },
     {
       "path": "integrations/infinitepay/README.md",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "3c214a71bb59804e80ae41325a7e512b6238fed6a15c8e2c2501eaf00195e85b",
+        "ff4c50f95f083c755c01ff387f81bee5115be671ff21b59d37c5ab3eec994010"
+      ]
     },
     {
       "path": "integrations/infinitepay/merchant-drafts/README-pizza-floripa.md",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "4a00b8fcd6c51b6b72f4dbf4966511a17c5fa2704bb850e6c3dd32c0a7fa6fcf"
+      ]
     },
     {
       "path": "integrations/infinitepay/merchant-drafts/pizza-floripa.json",
@@ -44,7 +55,11 @@
     },
     {
       "path": "integrations/infinitepay/worker/DEPLOY.md",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "84e1cc5b5fe52cecb82751d48e8b06cd929ac0937617eb328400eeb3a9d09ad6",
+        "afb382c6833edda89d9462b7a5d425c04025d2a670f7a3953925ebe4312e5b6d"
+      ]
     },
     {
       "path": "integrations/infinitepay/worker/deploy-seguro.ps1",
@@ -55,7 +70,7 @@
     },
     {
       "path": "integrations/infinitepay/worker/package-lock.json",
-      "mode": "preserve"
+      "mode": "generated"
     },
     {
       "path": "integrations/infinitepay/worker/package.json",
@@ -166,7 +181,11 @@
     },
     {
       "path": "integrations/infinitepay/worker/wrangler.toml",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "3844dade27f976785eae1610f480d126c026c18c3389513da7549e10a8cd538d",
+        "5a2ad6b7267faff7b5fb63e5ffe100a4b9f75cb8556a5cdea3877f50dbad0ef5"
+      ]
     },
     {
       "path": "lib/screens/checkout/checkout_screen.dart",
@@ -210,7 +229,10 @@
     },
     {
       "path": "lib/services/neighborhood_delivery_fees.dart",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "6c04fa0ca69d9af48fdbe98336a88d07bfad741617123cccea59c23b119f39ce"
+      ]
     },
     {
       "path": "lib/services/pending_infinitepay_order_store.dart",
@@ -221,11 +243,17 @@
     },
     {
       "path": "lib/services/product_image_url.dart",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "8da2ecba9d811511d725ae16974b7afc8c189a1de761872610eec27ca632a0bc"
+      ]
     },
     {
       "path": "lib/services/restaurant_push_dispatcher.dart",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "cf2f0b673673c5ad2c80189de643461b9013a3e7f6b8e32c2db04c4aa48f2894"
+      ]
     },
     {
       "path": "lib/widgets/checkout/checkout_footer_layout.dart",
@@ -266,7 +294,10 @@
     },
     {
       "path": "scripts/infinitepay-tests/README.md",
-      "mode": "preserve"
+      "mode": "preserve",
+      "accepted": [
+        "469c52e4af5bd26d013b5a4ba69314057b833e955aed8ee547dcd257333c2786"
+      ]
     },
     {
       "path": "scripts/infinitepay-tests/executar-testes.ps1",
@@ -292,7 +323,7 @@
     },
     {
       "path": "scripts/infinitepay-tests/package-lock.json",
-      "mode": "preserve"
+      "mode": "generated"
     },
     {
       "path": "scripts/infinitepay-tests/package.json",

@@ -83,6 +83,15 @@ function mergeTracking(local, remote) {
   } finally { rmSync(work, { recursive: true, force: true }); }
 }
 const plans = [];
+const retained = new Set();
+function retainUntracked(p, previous, target, entry) {
+  const tracked = spawnSync('git', ['ls-files', '--error-unmatch', '--', p], { cwd: root, stdio: 'ignore' }).status === 0;
+  if (tracked) return;
+  if (hash(previous) === hash(target) || (entry.accepted ?? []).includes(hash(previous))) retained.add(p);
+  else if (args.has('--commit') && (p.endsWith('.toml') || p.startsWith('lib/'))) {
+    throw Error(`Configuracao/helper local precisa de revisao antes do commit: ${p}. Nada foi aplicado.`);
+  }
+}
 function plan(p, target) {
   const file = location(p);
   const old = existsSync(file) ? readFileSync(file) : null;
@@ -95,13 +104,13 @@ for (const entry of manifest.files) {
   const file = location(entry.path);
   const previous = existsSync(file) ? readFileSync(file, 'utf8') : null;
   const target = fromGit(entry.path);
-  if (previous !== null && hash(previous) === hash(target)) continue;
-  if (previous !== null && entry.mode === 'preserve') continue;
+  if (previous !== null && hash(previous) === hash(target)) { retainUntracked(entry.path, previous, target, entry); continue; }
+  if (previous !== null && entry.mode === 'preserve') { retainUntracked(entry.path, previous, target, entry); continue; }
   if (entry.mode === 'reviewed') {
     if (previous === null || hash(previous) !== entry.expected) throw Error(`Seu arquivo mudou desde o relatorio: ${entry.path}. Nada foi aplicado.`);
   } else if (entry.mode === 'tracking' && previous !== null) {
     plan(entry.path, mergeTracking(previous, target)); continue;
-  } else if (previous !== null && !(entry.accepted ?? []).includes(hash(previous))) {
+  } else if (previous !== null && entry.mode !== 'generated' && !(entry.accepted ?? []).includes(hash(previous))) {
     throw Error(`Arquivo local precisa ser preservado/revisado: ${entry.path}. Nada foi aplicado.`);
   }
   plan(entry.path, target);
@@ -121,13 +130,13 @@ if (args.has('--commit')) {
   const staged = spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: root });
   if (staged.status !== 0) throw Error('Ja existem arquivos staged. Preserve-os antes de usar --commit. Nenhum arquivo alterado.');
 }
-console.log(`Release: ${source}\nArquivos a atualizar: ${plans.length}`);
+console.log(`Release: ${source}\nArquivos a atualizar: ${plans.length}\nArquivos conhecidos a registrar: ${retained.size}`);
 for (const item of plans) console.log(`  ${item.p}`);
 if (!args.has('--apply')) {
   console.log('CONFERENCIA OK. Nenhum arquivo alterado. Use --apply para integrar e validar; --commit salva o resultado validado.');
   process.exit(0);
 }
-if (!plans.length) { console.log('Os arquivos desta release ja estao integrados.'); process.exit(0); }
+if (!plans.length && !retained.size) { console.log('Os arquivos desta release ja estao integrados.'); process.exit(0); }
 const backup = mkdtempSync(join(dirname(root), 'backup-mane-infinitepay-'));
 for (const item of plans) if (item.old) {
   const dest = join(backup, item.p); mkdirSync(dirname(dest), { recursive: true }); writeFileSync(dest, item.old);
@@ -152,7 +161,7 @@ try {
   throw error;
 }
 if (validationComplete && args.has('--commit')) {
-  const add = spawnSync('git', ['add', '--', ...plans.map(x => x.p)], { cwd: root, stdio: 'inherit' });
+  const add = spawnSync('git', ['add', '--', ...new Set([...plans.map(x => x.p), ...retained])], { cwd: root, stdio: 'inherit' });
   if (add.status !== 0) throw Error('Integrado e validado, mas git add falhou. Backup preservado.');
   const commit = spawnSync('git', ['commit', '-m', 'Integrar InfinitePay preservando ajustes locais'], { cwd: root, stdio: 'inherit' });
   if (commit.status !== 0) throw Error('Integrado e validado, mas commit nao concluido. Arquivos mantidos; backup preservado.');
