@@ -108,7 +108,9 @@ for (const entry of manifest.files) {
   if (previous !== null && hash(previous) === hash(target)) { retainUntracked(entry.path, previous, target, entry); continue; }
   if (previous !== null && entry.mode === 'preserve') { retainUntracked(entry.path, previous, target, entry); continue; }
   if (entry.mode === 'reviewed') {
-    if (previous === null || hash(previous) !== entry.expected) throw Error(`Seu arquivo mudou desde o relatorio: ${entry.path}. Nada foi aplicado.`);
+    if (previous === null || ![entry.expected, ...(entry.transportVariants ?? [])].includes(hash(previous))) {
+      throw Error(`Arquivo diferente da revisao: ${entry.path}. Assinatura atual: ${previous === null ? 'ausente' : hash(previous)}. Nada foi aplicado.`);
+    }
   } else if (entry.mode === 'tracking' && previous !== null) {
     plan(entry.path, mergeTracking(previous, target)); continue;
   } else if (previous !== null && entry.mode !== 'generated' && !(entry.accepted ?? []).includes(hash(previous))) {

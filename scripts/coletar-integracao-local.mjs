@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 
 const gitRaw = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const git = (...args) => gitRaw(...args).trimEnd();
@@ -21,7 +22,8 @@ const entries = files.map(path => {
   if (privateContent.test(current) || privateContent.test(base)) {
     throw new Error(`Possible private credential in ${path}; no report exported. Review locally without sharing the credential.`);
   }
-  return { path, base, current };
+  const normalizedSha256 = createHash('sha256').update(current.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n')).digest('hex');
+  return { path, base, current, normalizedSha256 };
 });
 const report = {
   format: 'mane-infinitepay-local-review-v1',

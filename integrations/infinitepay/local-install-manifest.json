@@ -6,7 +6,10 @@
     {
       "path": "firestore.rules",
       "mode": "reviewed",
-      "expected": "dea7a149e875a2f2d28ef92881bbd3bda6ae486dbb42f71ea57996584838fd56"
+      "expected": "dea7a149e875a2f2d28ef92881bbd3bda6ae486dbb42f71ea57996584838fd56",
+      "transportVariants": [
+        "04dc6a463ad7e03bcce476df46dee9f6eb906f7992c23aafb08f2c2dc94dbf47"
+      ]
     },
     {
       "path": "integrations/infinitepay/PRONTO-PARA-PUBLICAR.md",
@@ -190,7 +193,10 @@
     {
       "path": "lib/screens/checkout/checkout_screen.dart",
       "mode": "reviewed",
-      "expected": "3c95ecc87f7c2248685f8c8f223157a8f4d49cfdca4620bfcac77b94b779b80c"
+      "expected": "3c95ecc87f7c2248685f8c8f223157a8f4d49cfdca4620bfcac77b94b779b80c",
+      "transportVariants": [
+        "fa305b6d462d9c24dc462d92c20a530438832b7a68f514739bc315c9f07a8d7c"
+      ]
     },
     {
       "path": "lib/screens/checkout/infinitepay_return_screen.dart",
@@ -206,12 +212,18 @@
     {
       "path": "lib/screens/restaurant/restaurant_details_screen.dart",
       "mode": "reviewed",
-      "expected": "b6cc115fa2c0d312e379f082fdafc513e93238aa9ae3ab0676cd44a0e814e632"
+      "expected": "b6cc115fa2c0d312e379f082fdafc513e93238aa9ae3ab0676cd44a0e814e632",
+      "transportVariants": [
+        "7c560332386fdfa074b15da4c7ec57680fa11fdddb17d1c2b2514ab2584d1e93"
+      ]
     },
     {
       "path": "lib/services/firebase_order_service.dart",
       "mode": "reviewed",
-      "expected": "eb8bfab2d88e2cab21f24ddda47fd12caf2e7890ec45ac1e0915072bddded696"
+      "expected": "eb8bfab2d88e2cab21f24ddda47fd12caf2e7890ec45ac1e0915072bddded696",
+      "transportVariants": [
+        "87ec8e8af55d4130b938de31b480b29e079fb7452f4e9768a7be80379b4d5635"
+      ]
     },
     {
       "path": "lib/services/infinitepay_checkout_service.dart",
