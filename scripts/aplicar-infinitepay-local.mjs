@@ -7,7 +7,8 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
 const args = new Set(process.argv.slice(2));
-for (const arg of args) if (!['--apply', '--commit'].includes(arg)) throw Error(`Unknown option: ${arg}`);
+for (const arg of args) if (!['--apply', '--commit', '--integrate-only'].includes(arg)) throw Error(`Unknown option: ${arg}`);
+if (args.has('--integrate-only') && args.has('--commit')) throw Error('--integrate-only nao faz commit.');
 if (args.has('--commit') && !args.has('--apply')) throw Error('--commit requires --apply');
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 const root = realpathSync(git('rev-parse', '--show-toplevel').trim());
@@ -132,11 +133,31 @@ if (args.has('--commit')) {
 }
 console.log(`Release: ${source}\nArquivos a atualizar: ${plans.length}\nArquivos conhecidos a registrar: ${retained.size}`);
 for (const item of plans) console.log(`  ${item.p}`);
-if (!args.has('--apply')) {
+if (!args.has('--apply') && !args.has('--integrate-only')) {
   console.log('CONFERENCIA OK. Nenhum arquivo alterado. Use --apply para integrar e validar; --commit salva o resultado validado.');
   process.exit(0);
 }
 if (!plans.length && !retained.size) { console.log('Os arquivos desta release ja estao integrados.'); process.exit(0); }
+if (args.has('--integrate-only')) {
+  const touched = [];
+  try {
+    for (const item of plans) {
+      touched.push(item);
+      mkdirSync(dirname(item.file), { recursive: true });
+      writeFileSync(item.file, item.data);
+    }
+  } catch (error) {
+    // Restore only writes from this invocation using already-read memory.
+    // No backup directory/files are created in this mode.
+    for (const item of touched.reverse()) {
+      if (item.old) writeFileSync(item.file, item.old);
+      else if (existsSync(item.file)) rmSync(item.file);
+    }
+    throw error;
+  }
+  console.log('CHECKOUT INTEGRADO. Sem backup, testes, build, commit ou deploy.');
+  process.exit(0);
+}
 const backup = mkdtempSync(join(dirname(root), 'backup-mane-infinitepay-'));
 for (const item of plans) if (item.old) {
   const dest = join(backup, item.p); mkdirSync(dirname(dest), { recursive: true }); writeFileSync(dest, item.old);
