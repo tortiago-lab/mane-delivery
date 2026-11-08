@@ -26,6 +26,20 @@ test('optional merchant API key must belong to the same approved handle', () => 
   assert.equal(authorizedMerchant('r1',base,secret).apiKey,'inchk_abc123');
   assert.equal(authorizedMerchant('r1',base,JSON.stringify({r1:{enabled:true,handle:'outra'}})),null);
 });
+test('plain secret key requires exact restaurant and approved receiver binding', () => {
+  const key = 'inchk_synthetic_test';
+  const binding = {restaurantId:'r1', handle:'loja-teste'};
+  assert.deepEqual(authorizedMerchant('r1',base,key,binding), {handle:'loja-teste',apiKey:key});
+  assert.equal(authorizedMerchant('r1',base,key), null);
+  assert.equal(authorizedMerchant('r2',base,key,binding), null);
+  assert.equal(authorizedMerchant('r1',base,key,{...binding,handle:'outra-loja'}), null);
+  assert.equal(authorizedMerchant('r1',{...base,infinitePayEnabled:false},key,binding), null);
+  assert.equal(authorizedMerchant('r1',{...base,infinitePayHandle:'nova',infinitePayVerifiedHandle:'nova'},key,binding), null);
+});
+test('invalid secret format never includes secret contents in the error', () => {
+  assert.throws(() => authorizedMerchant('r1',base,'sensitive_invalid_value'),
+    {message:'merchant_secret_invalid_json'});
+});
 test('handle-only link omits all key-dependent checkout options', () => {
   const {payload,headers}=linkRequest({
     merchant:{handle:'loja-teste',apiKey:null},

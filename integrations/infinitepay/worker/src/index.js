@@ -28,7 +28,9 @@ async function firestoreAccessToken(env) {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) {
     throw new Error('Firebase service account secret is not configured');
   }
-  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  let account;
+  try { account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON); }
+  catch { throw new Error('firebase_service_account_invalid_json'); }
   if (!account.client_email || !account.private_key || account.project_id !== env.FIREBASE_PROJECT_ID) {
     throw new Error('Firebase service account project mismatch');
   }

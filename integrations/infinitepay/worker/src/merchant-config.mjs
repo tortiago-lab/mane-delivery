@@ -14,13 +14,22 @@ export const validHandle = value =>
   /^[a-zA-Z0-9._-]{3,80}$/.test(value) &&
   value === value.trim();
 
-export function authorizedMerchant(restaurantId, restaurant, secrets = '{}') {
+export function authorizedMerchant(restaurantId, restaurant, secrets = '{}', keyBinding = {}) {
   if (!restaurant || restaurant.infinitePayEnabled !== true || restaurant.active === false) return null;
   const handle = restaurant.infinitePayHandle;
   if (!validHandle(handle) || restaurant.infinitePayVerifiedHandle !== handle) return null;
 
   // Optional admin-managed API key overrides, never provided by the browser or restaurant panel.
-  const merchants = JSON.parse(secrets || '{}');
+  const secret = (secrets || '{}').trim();
+  // A plain API key may be used only with an explicit deployment binding.
+  // Never share it implicitly with other restaurants or changed receiver tags.
+  if (/^inchk_[a-zA-Z0-9_-]+$/.test(secret)) {
+    if (keyBinding.restaurantId !== restaurantId || keyBinding.handle !== handle) return null;
+    return { handle, apiKey: secret };
+  }
+  let merchants;
+  try { merchants = JSON.parse(secret); }
+  catch { throw new Error('merchant_secret_invalid_json'); }
   if (!merchants || Array.isArray(merchants) || typeof merchants !== 'object') {
     throw new Error('Invalid merchant secret configuration');
   }

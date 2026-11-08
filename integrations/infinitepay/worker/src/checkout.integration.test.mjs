@@ -217,3 +217,20 @@ test('older API-key attempt without stored provider validity requires reconcilia
     assert.equal(seen.updates.length, 0);
   });
 });
+
+test('plain merchant key uses explicit receiver binding and server-priced checkout', async () => {
+  const keyedEnv = {...env,
+    INFINITEPAY_MERCHANTS_JSON:'inchk_synthetic_test',
+    INFINITEPAY_API_KEY_RESTAURANT_ID:merchantId,
+    INFINITEPAY_API_KEY_HANDLE:'store-handle',
+    INFINITEPAY_ALLOW_HANDLE_ONLY:'false',
+  };
+  await mocked({}, async seen => {
+    const response = await worker.fetch(request(), keyedEnv);
+    assert.equal(response.status,200);
+    assert.equal(seen.links.length,1);
+    assert.equal(seen.links[0].handle,'store-handle');
+    assert.equal(seen.links[0].options.single_payment,true);
+    assert.equal(seen.links[0].items.reduce((n,item)=>n+item.price*item.quantity,0),2500);
+  });
+});

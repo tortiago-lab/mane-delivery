@@ -23,6 +23,13 @@ Manter os segredos existentes do Worker. Confirmar aprovação da tag
 `tiago-duarte-hx0` em `restaurantes/pizza-floripa` antes de receber pagamentos.
 O status de build publicado não comprova recebimento bancário.
 
+O perfil da Pizza Floripa também aceita uma API Key simples no segredo
+`INFINITEPAY_MERCHANTS_JSON`. Nesse formato, a chave fica restrita ao restaurante
+e à tag definidos por `INFINITEPAY_API_KEY_RESTAURANT_ID` e
+`INFINITEPAY_API_KEY_HANDLE`. O mapa JSON por restaurante continua suportado.
+`FIREBASE_SERVICE_ACCOUNT_JSON` continua exigindo o JSON da conta de serviço
+Firebase, nunca uma chave InfinitePay. Erros de formato não registram o segredo.
+
 O perfil padrão `wrangler.toml` continua OFF para preparação/rollback.
 Usar o comando padrão de deploy depois de ativar produção pausa as cobranças.
 

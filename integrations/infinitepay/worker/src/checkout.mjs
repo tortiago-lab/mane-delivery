@@ -24,7 +24,9 @@ const decode = data => data ? Object.fromEntries(Object.entries(data.fields??{})
 const s=value=>({stringValue:String(value)});
 const n=value=>({integerValue:String(value)});
 async function accessToken(env){
- const a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON??'null');
+ let a;
+ try { a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON??'null'); }
+ catch { throw Error('firebase_service_account_invalid_json'); }
  if(!a||a.project_id!==env.FIREBASE_PROJECT_ID||!a.client_email||!a.private_key)throw Error('service account configuration missing');
  const key=await importPKCS8(a.private_key,'RS256');
  const now=Math.floor(Date.now()/1000);
@@ -86,7 +88,10 @@ export async function startCheckout(request,env){
   if(!restaurantCheckoutAllowed(order.restaurantId,env.INFINITEPAY_ENABLED_RESTAURANTS))return result({error:'restaurant_not_enabled'},403);
   const restaurantDoc=await readDoc(env,token,`restaurantes/${order.restaurantId}`);
   const restaurant=decode(restaurantDoc);
-  const merchant=authorizedMerchant(order.restaurantId,restaurant,env.INFINITEPAY_MERCHANTS_JSON);
+  const merchant=authorizedMerchant(order.restaurantId,restaurant,env.INFINITEPAY_MERCHANTS_JSON,{
+   restaurantId:env.INFINITEPAY_API_KEY_RESTAURANT_ID,
+   handle:env.INFINITEPAY_API_KEY_HANDLE,
+  });
   if(!restaurant||!merchant)return result({error:'merchant_not_approved'},403);
   if(!merchantChargeAllowed(merchant,env.INFINITEPAY_ALLOW_HANDLE_ONLY))return result({error:'handle_only_payments_not_authorized'},403);
   const profile=decode(await readDoc(env,token,`customer_profiles/${user}`));
