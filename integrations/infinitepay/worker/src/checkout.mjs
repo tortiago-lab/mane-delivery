@@ -5,7 +5,15 @@ import { authorizedMerchant, linkRequest, merchantChargeAllowed, restaurantCheck
 const jwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
 const API = 'https://api.checkout.infinitepay.io/links';
 const requiredID = x => typeof x==='string' && /^[a-zA-Z0-9_-]{1,150}$/.test(x);
-const result=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
+const result=(value,status=200)=>{
+ if(status>=400){
+  const safeCode=x=>typeof x==='string'&&/^[a-z_]{1,80}$/.test(x)?x:undefined;
+  console.warn('InfinitePay checkout rejected:',JSON.stringify({
+   status,code:safeCode(value.error),reason:safeCode(value.reason),
+  }));
+ }
+ return new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json','cache-control':'no-store'}});
+};
 const project = env => encodeURIComponent(env.FIREBASE_PROJECT_ID);
 const root = env => `https://firestore.googleapis.com/v1/projects/${project(env)}/databases/(default)/documents`;
 function parseValue(v){

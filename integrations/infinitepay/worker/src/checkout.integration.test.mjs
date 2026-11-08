@@ -234,3 +234,19 @@ test('plain merchant key uses explicit receiver binding and server-priced checko
     assert.equal(seen.links[0].items.reduce((n,item)=>n+item.price*item.quantity,0),2500);
   });
 });
+
+test('rejected cart logs safe reason without customer, token or order data', async () => {
+  const logs=[];
+  const oldWarn=console.warn;
+  console.warn=(...args)=>logs.push(args);
+  try {
+    await mocked({order:{total:1}}, async seen => {
+      const response=await worker.fetch(request(),env);
+      assert.equal(response.status,409);
+      assert.equal(seen.links.length,0);
+      const diagnostic=JSON.parse(logs[0][1]);
+      assert.deepEqual(diagnostic,{status:409,code:'price_verification_failed',reason:'order_total_mismatch'});
+      assert.equal(logs[0][0],'InfinitePay checkout rejected:');
+    });
+  } finally {console.warn=oldWarn;}
+});
