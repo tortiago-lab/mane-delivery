@@ -113,9 +113,10 @@ publicados. Aprovação de recebedor, habilitação e publicação são etapas s
 
 ## Situação externa confirmada nesta sessão
 
-A primeira loja informada pelo responsável é a Pizza Floripa. Não se deve
-habilitar outros restaurantes. A InfiniteTag registrada no rascunho continua
-sujeita à conferência da conta recebedora antes da aprovação no Firestore.
+O responsável confirmou a Pizza Floripa como única loja a habilitar e a
+InfiniteTag `tiago-duarte-hx0` como conta recebedora. A modalidade informada é
+somente InfiniteTag, sem API Key. Não habilitar outros restaurantes. Essa
+confirmação ainda não aplica os campos de aprovação no Firestore.
 
 Neste ambiente, `wrangler whoami` não encontrou sessão autenticada; o Firebase CLI
 não listou contas autorizadas; a credencial Google fornecida ao SDK também não
@@ -124,9 +125,10 @@ política de rede. Os requisitos de rede e autenticação Cloudflare foram salvo
 no rascunho do ambiente, mas salvar esse rascunho não configura contas nem publica
 aplicativos. Não fornecer chaves ou credenciais pelo chat.
 
-A modalidade API Key versus somente InfiniteTag ainda precisa ser confirmada
-pelo responsável. Não ligar o modo somente tag automaticamente: essa modalidade
-não tem as mesmas garantias de uso único e prazo que o código solicita com chave.
+A modalidade somente InfiniteTag foi escolhida pelo responsável após a
+explicação sobre links reutilizáveis e sem a validade solicitada no modo com
+chave. Usar `-PermitirSomenteTag` na ativação assistida, depois de resolver os
+acessos e conferir o recebedor em produção. Isso não foi executado aqui.
 
 ## Ativação assistida somente da Pizza Floripa
 

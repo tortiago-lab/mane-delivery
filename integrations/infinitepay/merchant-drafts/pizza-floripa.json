@@ -6,11 +6,12 @@
   "infinitePayHandle": "tiago-duarte-hx0",
   "infinitePayEnabled": false,
   "verification": {
-    "status": "pending",
-    "note": "Identificador fornecido pelo proprietario. Nao definir infinitePayVerifiedHandle nem habilitar cobrancas ate validar titularidade, API Key, webhook e as regras publicadas."
+    "status": "owner_confirmed_pending_deployment",
+    "note": "Responsável confirmou nesta conversa a Pizza Floripa e a InfiniteTag tiago-duarte-hx0. Informou possuir somente InfiniteTag, sem API Key. Autenticação, aprovação no Firestore, ativação do Worker e validação do recebimento ainda pendentes. Este arquivo não configura produção."
   },
   "worker": {
     "checkoutEnabled": false,
     "allowHandleOnly": false
-  }
+  },
+  "integrationMode": "handle_only"
 }
