@@ -1,4 +1,13 @@
-## Publicação pelo GitHub da Cloudflare — Pizza Floripa
+## InfinitePay retirada do checkout a pedido do responsável
+
+O perfil de produção da Pizza Floripa está OFF e sem restaurantes autorizados
+a iniciar cobranças. O build do cliente usa URL vazia por padrão para ocultar
+a opção InfinitePay. No computador de publicação, qualquer valor explícito de
+`INFINITEPAY_WORKER_URL` também deve ser removido ou definido como vazio.
+Webhooks, retorno e registros anteriores permanecem para conferir pagamentos
+já iniciados. O desligamento não cancela automaticamente links já emitidos.
+
+## Configuração histórica pelo GitHub da Cloudflare — Pizza Floripa
 
 O perfil de produção `wrangler.pizza-floripa.toml` habilita exclusivamente
 `pizza-floripa`, permite a modalidade InfiniteTag escolhida pelo responsável e

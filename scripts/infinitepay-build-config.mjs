@@ -1,4 +1,5 @@
-export const DEFAULT_WORKER_URL = 'https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev';
+// InfinitePay removed from new customer checkouts at the owner's request.
+export const DEFAULT_WORKER_URL = '';
 
 export function webBuildArgs(env = process.env) {
   const value = (env.INFINITEPAY_WORKER_URL ?? DEFAULT_WORKER_URL).trim();

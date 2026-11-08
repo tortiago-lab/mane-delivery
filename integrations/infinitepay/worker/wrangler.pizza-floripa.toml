@@ -7,11 +7,11 @@ compatibility_date = "2026-10-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "pede-ai-floripa"
-INFINITEPAY_ENABLE_CHECKOUT = "true"
+INFINITEPAY_ENABLE_CHECKOUT = "false"
 # Allows the owner's chosen InfiniteTag mode. A configured merchant API key
 # still takes precedence; this does not remove or replace any encrypted key.
-INFINITEPAY_ALLOW_HANDLE_ONLY = "true"
-INFINITEPAY_ENABLED_RESTAURANTS = "pizza-floripa"
+INFINITEPAY_ALLOW_HANDLE_ONLY = "false"
+INFINITEPAY_ENABLED_RESTAURANTS = ""
 INFINITEPAY_API_KEY_RESTAURANT_ID = "pizza-floripa"
 INFINITEPAY_API_KEY_HANDLE = "tiago-duarte-hx0"
 ALLOWED_ORIGINS = "https://manedeliveryapp.com.br,https://mane-delivery-cliente.web.app"

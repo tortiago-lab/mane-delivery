@@ -19,8 +19,7 @@ class InfinitePayCheckoutException implements Exception {
 class InfinitePayCheckoutService {
   static const String configuredWorkerUrl = String.fromEnvironment(
     'INFINITEPAY_WORKER_URL',
-    defaultValue:
-        'https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev',
+    defaultValue: '',
   );
 
   final http.Client? _httpClient;

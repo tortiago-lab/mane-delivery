@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_WORKER_URL, webBuildArgs } from './infinitepay-build-config.mjs';
 
-test('build padrão inclui o servidor de pagamentos sem ativar cobranças', () => {
+test('build padrão remove InfinitePay das opções de pagamento', () => {
+  assert.equal(DEFAULT_WORKER_URL, '');
   assert.deepEqual(webBuildArgs({}), ['build', 'web', `--dart-define=INFINITEPAY_WORKER_URL=${DEFAULT_WORKER_URL}`]);
 });
 test('URL alternativa HTTPS válida é preservada', () => {
