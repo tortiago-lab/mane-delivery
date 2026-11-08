@@ -10,6 +10,7 @@ import '../../models/product.dart';
 import '../../services/neighborhood_delivery_fees.dart';
 import '../../services/delivery_fee_resolver.dart';
 import '../../services/menu_visit_service.dart';
+import '../../services/mane_smart_recommendation_service.dart';
 import '../../services/product_image_url.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../checkout/checkout_screen.dart';
@@ -119,6 +120,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   String _maneSmartMode = 'misto';
   bool _maneSmartOfferShown = false;
   final Map<int, List<int>> _maneSmartManualLinks = {};
+  final Map<int, int> _maneSmartProductAliases = {};
   final Map<int, List<ProductOptionGroup>> _optionGroupsByProductId = {};
   final GlobalKey _cartButtonKey = GlobalKey();
   final Map<int, GlobalKey> _productCardKeys = {};
@@ -444,6 +446,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     }
 
     final numericProductId = _numericProductId(productId);
+    _maneSmartProductAliases[_numericProductId(document.id)] = numericProductId;
     _optionGroupsByProductId[numericProductId] = optionGroups;
     final links = data['maneSuggestedProductIds'];
     _maneSmartManualLinks[numericProductId] = links is List
@@ -778,6 +781,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
       if (currentItem.quantidade <= 1) {
         _cartItems.remove(product.id);
+        if (_cartItems.isEmpty) _maneSmartOfferShown = false;
       } else {
         _cartItems[product.id] = currentItem.copyWith(
           quantidade: currentItem.quantidade - 1,
@@ -788,109 +792,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
   // Recomendação local e determinística, sem enviar dados pessoais a IA.
   // A seleção só usa produtos disponíveis e não presentes no carrinho.
-  int _maneSmartScore(Produto original, Produto candidate) {
-    final source = _normalizeText('${original.nome} ${original.categoria}');
-    final target = _normalizeText('${candidate.nome} ${candidate.categoria}');
-
-    bool hasAny(String value, List<String> terms) =>
-        terms.any((term) => value.contains(term));
-
-    const meals = <String>[
-      'hamburg',
-      'burger',
-      'lanche',
-      'sanduiche',
-      'pizza',
-      'pastel',
-      'salgado',
-      'cachorro quente',
-      'hot dog',
-      'marmita',
-      'prato feito',
-    ];
-    const beverages = <String>[
-      'refrigerante',
-      'suco',
-      'agua',
-      'bebidas',
-      'bebida',
-      'energetico',
-    ];
-    const alcoholic = <String>[
-      'cerveja',
-      'whisky',
-      'vodka',
-      'gin',
-      'destilado',
-      'drink',
-    ];
-    const sweets = <String>['acai', 'sorvete', 'sobremesa', 'doce', 'bolo'];
-
-    if (hasAny(source, alcoholic)) {
-      if (hasAny(target, ['gelo'])) return 100;
-      if (hasAny(target, ['amendoim', 'petisco', 'salgadinho'])) return 75;
-      if (hasAny(target, ['energetico', 'agua tonica'])) return 60;
-    }
-    if (hasAny(source, meals)) {
-      if (hasAny(target, ['batata', 'fritas'])) return 100;
-      if (hasAny(target, ['refrigerante', 'suco'])) return 90;
-      if (hasAny(target, ['sobremesa', 'doce'])) return 40;
-    }
-    if (hasAny(source, beverages)) {
-      if (hasAny(target, ['salgadinho', 'petisco', 'amendoim'])) return 85;
-      if (hasAny(target, ['gelo'])) return 70;
-    }
-    if (hasAny(source, sweets)) {
-      if (hasAny(target, ['cafe', 'cappuccino'])) return 70;
-      if (hasAny(source, ['acai']) &&
-          hasAny(target, ['granola', 'leite em po', 'pacoca'])) {
-        return 100;
-      }
-    }
-    return 0;
-  }
-
-  // Prioriza combinações escolhidas pelo restaurante.
-  // Sem combinação válida, utiliza o motor de recomendação automático.
-  Produto? _maneSmartSuggestionForCart() {
-    if (!_maneSmartEnabled || _maneSmartOfferShown || _cartItems.isEmpty) {
-      return null;
-    }
-    final inCart = _selectedCartItems.map((item) => item.produto).toList();
-    final possible = _maneSmartCatalog.where(
-      (candidate) =>
-          candidate.preco > 0 && !_cartItems.containsKey(candidate.id),
-    );
-
-    // No modo Misto ou Personalizado, prefere os pares configurados pela loja.
-    if (_maneSmartMode != 'automatico') {
-      for (final original in inCart) {
-        final configuredIds =
-            _maneSmartManualLinks[original.id] ?? const <int>[];
-        for (final id in configuredIds) {
-          for (final candidate in possible) {
-            if (candidate.id == id) return candidate;
-          }
-        }
-      }
-    }
-
-    // No modo Personalizado, nao exibe sugestoes automaticas.
-    if (_maneSmartMode == 'personalizado') return null;
-
-    Produto? best;
-    var bestScore = 0;
-    for (final original in inCart) {
-      for (final candidate in possible) {
-        final score = _maneSmartScore(original, candidate);
-        if (score > bestScore) {
-          best = candidate;
-          bestScore = score;
-        }
-      }
-    }
-    return best;
-  }
+  Produto? _maneSmartSuggestionForCart() => maneSmartSuggestion(
+    availableCatalog: _maneSmartCatalog,
+    cart: _selectedCartItems,
+    enabled: _maneSmartEnabled,
+    dismissed: _maneSmartOfferShown,
+    mode: _maneSmartMode,
+    manualLinks: _maneSmartManualLinks,
+    productAliases: _maneSmartProductAliases,
+  );
 
   Widget _buildManeSmartCartCard({
     required Produto suggestion,
@@ -917,7 +827,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'O Mané recomenda',
+                  'Mané Inteligente',
                   style: TextStyle(
                     color: textColor,
                     fontWeight: FontWeight.w900,
@@ -1127,6 +1037,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
     setState(() {
       _cartItems.clear();
+      _maneSmartOfferShown = false;
     });
 
     if (result == CheckoutResult.submitted) return;
@@ -1156,7 +1067,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     );
 
     if (!mounted) return;
-    if (suggestion != null) _maneSmartOfferShown = true;
+    // A sugestão só é encerrada ao dispensar ou confirmar a inclusão.
 
     showModalBottomSheet<void>(
       context: context,
@@ -1249,12 +1160,17 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                           },
                           itemBuilder: (context, index) {
                             final items = _selectedCartItems;
-                            if (index < items.length) {
-                              return _buildCartItem(items[index]);
+                            final showOffer =
+                                suggestion != null && !offerDismissed;
+                            if (!showOffer || index > 0) {
+                              return _buildCartItem(
+                                items[index - (showOffer ? 1 : 0)],
+                              );
                             }
                             return _buildManeSmartCartCard(
-                              suggestion: suggestion!,
+                              suggestion: suggestion,
                               onDismiss: () {
+                                setState(() => _maneSmartOfferShown = true);
                                 updateCartSheet(() => offerDismissed = true);
                               },
                               onAdd: () async {
@@ -1274,10 +1190,10 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                                       ),
                                     );
                                 if (!mounted || selectedItem == null) return;
-                                setState(
-                                  () =>
-                                      _cartItems[suggestion.id] = selectedItem,
-                                );
+                                setState(() {
+                                  _cartItems[suggestion.id] = selectedItem;
+                                  _maneSmartOfferShown = true;
+                                });
                                 updateCartSheet(() => offerDismissed = true);
                               },
                             );
@@ -1608,7 +1524,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
         final category = _settingText(settings, 'category', widget.category);
 
-        // O restaurante pode desligar a recomendação nas configura????es.
+        // O restaurante pode desligar a recomendação nas configurações.
         _maneSmartEnabled = settings?['maneInteligenteEnabled'] != false;
         final savedMode = (settings?['maneInteligenteMode'] ?? 'misto')
             .toString();
