@@ -1,0 +1,15 @@
+# Production profile approved by the restaurant owner in this session.
+# Only deploy this profile after confirming the existing Worker secrets.
+# Secrets remain in Cloudflare; never put keys or service-account JSON here.
+name = "mane-delivery-pagamentos"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "pede-ai-floripa"
+INFINITEPAY_ENABLE_CHECKOUT = "true"
+# Allows the owner's chosen InfiniteTag mode. A configured merchant API key
+# still takes precedence; this does not remove or replace any encrypted key.
+INFINITEPAY_ALLOW_HANDLE_ONLY = "true"
+INFINITEPAY_ENABLED_RESTAURANTS = "pizza-floripa"
+ALLOWED_ORIGINS = "https://manedeliveryapp.com.br"

@@ -1,3 +1,27 @@
+## Publicação pelo GitHub da Cloudflare — Pizza Floripa
+
+O perfil de produção `wrangler.pizza-floripa.toml` habilita exclusivamente
+`pizza-floripa`, permite a modalidade InfiniteTag escolhida pelo responsável e
+mantém o domínio `https://manedeliveryapp.com.br`. Uma API Key válida já configurada
+no segredo continua tendo preferência. Nenhum segredo é gravado no Git.
+
+Na configuração de Builds do Worker existente:
+
+- Repositório: `tortiago-lab/mane-delivery`.
+- Branch de produção: `main`.
+- Diretório raiz: `integrations/infinitepay/worker`.
+- Comando de build: `npm ci`.
+- Comando de deploy: `npm run deploy:pizza-floripa`.
+
+Manter os segredos existentes do Worker. Confirmar aprovação da tag
+`tiago-duarte-hx0` em `restaurantes/pizza-floripa` antes de receber pagamentos.
+O status de build publicado não comprova recebimento bancário.
+
+O perfil padrão `wrangler.toml` continua OFF para preparação/rollback.
+Usar o comando padrão de deploy depois de ativar produção pausa as cobranças.
+
+---
+
 # Mané Delivery + InfinitePay — preparação e implantação CONTROLADA
 
 **Situação:** integração preparada apenas em branches de desenvolvimento e NÃO liberada para receber pagamentos reais. O Worker publicado não muda automaticamente quando um arquivo é alterado no GitHub. A versão de produção continua com `INFINITEPAY_ENABLE_CHECKOUT=false`.

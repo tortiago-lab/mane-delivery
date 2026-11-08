@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "deploy:pizza-floripa": "wrangler deploy --config wrangler.pizza-floripa.toml"
   },
   "dependencies": {
     "jose": "^6.0.0"
