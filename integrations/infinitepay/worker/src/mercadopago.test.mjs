@@ -193,3 +193,17 @@ test('provider validation error cannot charge twice and remains cancelable',asyn
  await worker.fetch(pay(),liveEnv);assert.equal(seen.charges.length,1);
  const canceled=await worker.fetch(req('production/cancel',{orderId:'order-mp'}),liveEnv);assert.equal(canceled.status,200);assert.equal(seen.order.fields.status.stringValue,'Cancelado');
 }));
+
+test('connection check rejects explanatory placeholders without calling provider',async()=>mocked({},async seen=>{
+ const r=await worker.fetch(req('connection'),{...env,MERCADOPAGO_ACCESS_TOKEN:'Access Token de produção',MERCADOPAGO_PUBLIC_KEY:'Public Key de produção',MERCADOPAGO_WEBHOOK_SECRET:'Assinatura secreta do webhook'});
+ assert.deepEqual(await r.json(),{status:'configuration_incomplete',missing:['MERCADOPAGO_ACCESS_TOKEN','MERCADOPAGO_PUBLIC_KEY','MERCADOPAGO_WEBHOOK_SECRET']});
+ assert.equal(seen.requests.length,0);
+}));
+test('connection check verifies production receiver without charges, writes or leaking credentials',async()=>mocked({production:true},async seen=>{
+ const bindings={...liveEnv,MERCADOPAGO_PUBLIC_KEY:'APP_USR-connection-key',MERCADOPAGO_WEBHOOK_SECRET:'fixture_signature_16_chars',MERCADOPAGO_ENABLED:'false'};
+ const response=await worker.fetch(req('connection'),bindings);const value=await response.json();
+ assert.equal(value.status,'production_credentials_verified');assert.equal(value.collectorId,'42');assert.equal(value.newChargesEnabled,false);
+ for(const secret of [bindings.MERCADOPAGO_ACCESS_TOKEN,bindings.MERCADOPAGO_PUBLIC_KEY,bindings.MERCADOPAGO_WEBHOOK_SECRET])assert.equal(JSON.stringify(value).includes(secret),false);
+ assert.equal(seen.charges.length,0);assert.equal(seen.commits.length,0);
+ const count=seen.requests.length;await worker.fetch(req('connection'),bindings);assert.equal(seen.requests.length,count);
+}));

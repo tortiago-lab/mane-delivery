@@ -183,6 +183,33 @@ async function cancel(context,env,collector){
  if(attemptDoc)writes.push({update:{name:attemptDoc.name,fields:{providerStatus:str('cancelled')}},updateMask:{fieldPaths:['providerStatus']},currentDocument:{updateTime:attemptDoc.updateTime}});
  await commit(env,token,writes);return {mode:config.mode,status:'cancelled'};
 }
+// Public diagnostics contain only configuration booleans and the public
+// merchant identifier. No tokens, names, email or account/bank details leave
+// the Worker. Coalesce reads to protect the provider from repeated requests.
+let connectionCache;
+async function connection(env){
+ const token=env.MERCADOPAGO_ACCESS_TOKEN??'';
+ const key=env.MERCADOPAGO_PUBLIC_KEY??'';
+ const signature=env.MERCADOPAGO_WEBHOOK_SECRET??'';
+ const missing=[];
+ if(!/^APP_USR-[A-Za-z0-9_-]+$/.test(token))missing.push('MERCADOPAGO_ACCESS_TOKEN');
+ if(!/^APP_USR-[A-Za-z0-9_-]+$/.test(key))missing.push('MERCADOPAGO_PUBLIC_KEY');
+ if(signature.length<16||/\s/.test(signature))missing.push('MERCADOPAGO_WEBHOOK_SECRET');
+ if(missing.length)return json({status:'configuration_incomplete',missing});
+ const fingerprint=await digest({token,key,signature,mode:env.MERCADOPAGO_MODE,enabled:env.MERCADOPAGO_ENABLED});
+ if(connectionCache?.fingerprint===fingerprint&&Date.now()<connectionCache.until)return json(await connectionCache.result);
+ const result=(async()=>{
+  try{
+   const account=await provider({token},'/users/me');
+   if(!account.id||account.country_id!=='BR'||account.tags?.includes('test_user'))return {status:'production_account_not_verified'};
+   return {status:'production_credentials_verified',collectorId:String(account.id),
+    publicKeyConfigured:true,webhookSecretConfigured:true,
+    selectedMode:env.MERCADOPAGO_MODE??'test',newChargesEnabled:env.MERCADOPAGO_ENABLED==='true'};
+  }catch{return {status:'account_not_verified'};}
+ })();
+ connectionCache={fingerprint,until:Date.now()+60000,result};
+ return json(await result);
+}
 export async function mercadoPagoRoute(request,env){
  const url=new URL(request.url);
  const parts=url.pathname.split('/');
@@ -191,6 +218,7 @@ export async function mercadoPagoRoute(request,env){
   url.pathname='/mercadopago/'+parts.slice(3).join('/');
  }
  try{
+  if(request.method==='GET'&&url.pathname==='/mercadopago/connection')return await connection(env);
   if(url.pathname==='/mercadopago/availability'&&request.method==='GET'){
    try{
     const config=settings(env);await buyer(request,env,config);
