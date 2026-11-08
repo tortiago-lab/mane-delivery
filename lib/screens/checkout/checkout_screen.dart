@@ -18,6 +18,7 @@ import '../orders/order_tracking_screen.dart';
 import '../orders/orders_screen.dart';
 import '../profile/profile_screen.dart';
 import 'pix_payment_screen.dart';
+import '../../widgets/checkout/checkout_footer_layout.dart';
 import '../../widgets/checkout/payment_method_sheet.dart';
 
 const Color _primaryColor = Color(0xFF1C1C1C);
@@ -2539,7 +2540,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ],
         ),
-        child: Center(
+        child: CheckoutFooterLayout(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: Column(
