@@ -28,10 +28,10 @@ function parseValue(v){
  if('timestampValue' in v) return v.timestampValue;
  return undefined;
 }
-const decode = data => data ? Object.fromEntries(Object.entries(data.fields??{}).map(([k,v])=>[k,parseValue(v)])) : null;
+export const decode = data => data ? Object.fromEntries(Object.entries(data.fields??{}).map(([k,v])=>[k,parseValue(v)])) : null;
 const s=value=>({stringValue:String(value)});
 const n=value=>({integerValue:String(value)});
-async function accessToken(env){
+export async function accessToken(env){
  let a;
  try { a=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON??'null'); }
  catch { throw Error('firebase_service_account_invalid_json'); }
@@ -43,7 +43,7 @@ async function accessToken(env){
  if(!r.ok)throw Error('service account access denied');
  return (await r.json()).access_token;
 }
-async function readDoc(env,token,path){
+export async function readDoc(env,token,path){
  const r=await fetch(`${root(env)}/${path}`,{headers:{authorization:`Bearer ${token}`}});
  if(r.status===404)return null;
  if(!r.ok)throw Error('firestore_read_failed');
@@ -58,7 +58,7 @@ async function createAttempt(env,token,id,fields){
  const url=`${root(env)}/infinitepay_payments?documentId=${encodeURIComponent(id)}`;
  return fetch(url,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({fields})});
 }
-async function getCatalog(env,token,restaurantId){
+export async function getCatalog(env,token,restaurantId){
  const query={structuredQuery:{from:[{collectionId:'produtos'}],where:{fieldFilter:{field:{fieldPath:'restaurantId'},op:'EQUAL',value:{stringValue:restaurantId}}},limit:501}};
  const r=await fetch(`${root(env)}:runQuery`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify(query)});
  if(!r.ok)throw Error('firestore_catalog_query_failed');
@@ -66,7 +66,7 @@ async function getCatalog(env,token,restaurantId){
  if(!Array.isArray(rows)||rows.length>500)throw Error('catalog_too_large');
  return rows.filter(x=>x.document).map(x=>({...decode(x.document),id:x.document.name.split('/').pop()}));
 }
-async function identity(request,env){
+export async function identity(request,env){
  const h=request.headers.get('authorization')??'';
  if(!h.startsWith('Bearer '))return null;
  const {payload}=await jwtVerify(h.slice(7),jwks,{issuer:`https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}`,audience:env.FIREBASE_PROJECT_ID,algorithms:['RS256']});

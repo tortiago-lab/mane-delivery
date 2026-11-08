@@ -23,8 +23,9 @@ class PendingInfinitePayOrderStore {
     required String Function() createOrderId,
     required Future<PendingInfinitePayState> Function(String) checkServer,
     required DateTime now,
+    String namespace = 'infinitepay',
   }) async {
-    final key = 'infinitepay_pending_${uid}_$restaurantId';
+    final key = '${namespace}_pending_${uid}_$restaurantId';
     // Also refresh plugin's cache after another browser tab changes it.
     await preferences.reload();
     final raw = preferences.getString(key);

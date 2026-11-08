@@ -134,6 +134,7 @@ service cloud.firestore {
         request.resource.data.total is number &&
         request.resource.data.total >= 0 &&
         request.resource.data.paymentMethod is string &&
+        request.resource.data.paymentMethod != 'Mercado Pago (teste)' &&
         request.resource.data.paymentStatus is string &&
         // Never accept payment confirmation or provider verification from browsers.
         !request.resource.data.keys().hasAny([
@@ -426,6 +427,43 @@ service cloud.firestore {
         );
 
       allow delete: if isAdmin();
+    }
+
+    // Mercado Pago starts in an isolated test environment. Simulations never
+    // appear in the restaurant's live pedidos collection.
+    match /mercadopago_test_orders/{orderId} {
+      allow get: if loggedIn() &&
+        (resource == null || resource.data.customerId == request.auth.uid);
+      allow list: if loggedIn() && resource.data.customerId == request.auth.uid;
+      allow create: if loggedIn() &&
+        request.resource.data.keys().hasOnly([
+          'orderId', 'customerId', 'restaurantId', 'items', 'itemCount',
+          'subtotal', 'deliveryFee', 'discount', 'total', 'paymentMethod',
+          'testMode', 'status', 'paymentStatus', 'createdAt'
+        ]) &&
+        request.resource.data.orderId == orderId &&
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.restaurantId is string &&
+        request.resource.data.testMode == true &&
+        request.resource.data.paymentMethod == 'Mercado Pago (teste)' &&
+        request.resource.data.status == 'Aguardando pagamento' &&
+        request.resource.data.paymentStatus == 'Aguardando pagamento' &&
+        request.resource.data.items is list &&
+        request.resource.data.items.size() >= 1 &&
+        request.resource.data.items.size() <= 50 &&
+        request.resource.data.itemCount is int &&
+        request.resource.data.itemCount >= 1 &&
+        request.resource.data.subtotal is number &&
+        request.resource.data.deliveryFee is number &&
+        request.resource.data.discount == 0 &&
+        request.resource.data.total is number &&
+        request.resource.data.total >= 1 &&
+        request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /mercadopago_test_payments/{paymentId} {
+      allow read, write: if false;
     }
 
     // Cobranças InfinitePay são registros financeiros exclusivos do backend.

@@ -1,3 +1,4 @@
+import { mercadoPagoRoute } from './mercadopago.mjs';
 import { startCheckout } from './checkout.mjs';
 import { classifyInfinitePayNotification } from './webhook-event.mjs';
 import { importPKCS8, SignJWT } from 'jose';
@@ -230,7 +231,7 @@ export default {
         },
       });
     }
-    if (url.pathname === '/checkout' && origin && !permitted) {
+    if ((url.pathname === '/checkout' || url.pathname.startsWith('/mercadopago/')) && origin && !permitted) {
       return json({ error: 'origin_not_allowed' }, 403);
     }
     const withCors = response => {
@@ -243,6 +244,9 @@ export default {
         headers,
       });
     };
+    if (url.pathname.startsWith('/mercadopago/')) {
+      return withCors(await mercadoPagoRoute(request, env));
+    }
     if (request.method === 'GET' && url.pathname === '/retorno') {
       // Redirect parameters are untrusted hints, just like unsigned webhooks.
       // Confirmation still requires an authoritative /payment_check result.

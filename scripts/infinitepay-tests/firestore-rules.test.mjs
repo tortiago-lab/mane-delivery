@@ -199,3 +199,36 @@ test('sinais internos de estorno não podem ser lidos ou forjados pelo app ou pa
     await assertFails(setDoc(doc(db, ...path), { verificationStatus: 'verified' }));
   }
 });
+
+function mpTestOrder(id,overrides={}) {
+  return {orderId:id,customerId:'cliente-teste',restaurantId:'loja-1',testMode:true,
+    paymentMethod:'Mercado Pago (teste)',status:'Aguardando pagamento',paymentStatus:'Aguardando pagamento',
+    items:[{productId:1,quantity:1,basePrice:20,unitPrice:20,totalPrice:20}],itemCount:1,
+    subtotal:20,deliveryFee:5,total:25,discount:0,createdAt:serverTimestamp(),...overrides};
+}
+test('Mercado Pago test order can be created and read only by its buyer',async()=>{
+ const id='mp-owner';
+ await assertSucceeds(getDoc(doc(client(),'mercadopago_test_orders',id)));
+ await assertSucceeds(setDoc(doc(client(),'mercadopago_test_orders',id),mpTestOrder(id)));
+ await assertSucceeds(getDoc(doc(client(),'mercadopago_test_orders',id)));
+ await assertFails(getDoc(doc(other(),'mercadopago_test_orders',id)));
+ await assertFails(getDoc(doc(guest(),'mercadopago_test_orders',id)));
+});
+test('Mercado Pago simulations cannot impersonate a buyer, claim payment or use live mode',async()=>{
+ for(const [suffix,patch] of Object.entries({paid:{paymentStatus:'Pago (teste)'},owner:{customerId:'other'},live:{testMode:false},provider:{mercadoPagoPaymentId:'100'}})){
+  const id='mp-'+suffix;await assertFails(setDoc(doc(client(),'mercadopago_test_orders',id),mpTestOrder(id,patch)));
+ }
+});
+test('customer and restaurant cannot approve or modify a Mercado Pago simulation',async()=>{
+ const id='mp-no-edit';await assertSucceeds(setDoc(doc(client(),'mercadopago_test_orders',id),mpTestOrder(id)));
+ for(const db of [client(),merchant(),admin()])await assertFails(updateDoc(doc(db,'mercadopago_test_orders',id),{paymentStatus:'Pago (teste)'}));
+});
+test('Mercado Pago attempt records are exclusively accessible to backend',async()=>{
+ for(const db of [client(),merchant(),admin(),guest()]){
+  await assertFails(setDoc(doc(db,'mercadopago_test_payments','attempt'),{paymentStatus:'Pago (teste)'}));
+  await assertFails(getDoc(doc(db,'mercadopago_test_payments','attempt')));
+ }
+});
+test('Mercado Pago simulation cannot be submitted as a real restaurant order',async()=>{
+ await assertFails(setDoc(orderRef(client(),'mp-live-forgery'),order({paymentMethod:'Mercado Pago (teste)',status:'Aguardando pagamento',paymentStatus:'Aguardando pagamento'})));
+});

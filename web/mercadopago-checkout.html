@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagamento de teste · Mané Delivery</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#202124;background:#fff}main{max-width:620px;margin:auto;padding:16px}.notice{padding:12px 16px;border-radius:12px;background:#fff5c4;font-size:14px;line-height:1.5}#message{line-height:1.5}button{padding:12px 18px;border:0;border-radius:10px;background:#202124;color:white;cursor:pointer}#pix img{display:block;width:220px;max-width:100%;margin:auto}textarea{width:100%;min-height:90px;margin:12px 0}#result{padding:16px;background:#f5f6f7;border-radius:12px;margin-top:16px}
+</style></head>
+<body><main>
+<div class="notice"><strong>Ambiente de teste</strong><br>Use apenas os dados e cartões de teste do Mercado Pago. Esta simulação não envia um pedido ao restaurante.</div>
+<p id="message" role="status">Conectando ao Mané…</p>
+<div id="paymentBrick_container"></div>
+<section id="result" hidden><h2 id="status">Consultando pagamento</h2><div id="pix" hidden><img id="qr" alt="QR Code Pix de teste"><label for="pixCode">Código Pix de teste</label><textarea id="pixCode" readonly></textarea><button id="copy" type="button">Copiar código</button></div><p id="detail"></p><button id="refresh" type="button">Consultar resultado</button></section>
+</main><script src="mercadopago-checkout.js" defer></script></body></html>

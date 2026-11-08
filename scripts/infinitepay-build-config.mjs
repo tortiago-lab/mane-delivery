@@ -13,5 +13,17 @@ export function webBuildArgs(env = process.env) {
     origin = uri.origin;
   }
   // Explicit empty define also disables the Dart default URL.
-  return ['build', 'web', `--dart-define=INFINITEPAY_WORKER_URL=${origin}`];
+  const args = ['build', 'web', `--dart-define=INFINITEPAY_WORKER_URL=${origin}`];
+  if (env.MERCADOPAGO_TEST_CHECKOUT === 'true') {
+    args.push('--dart-define=MERCADOPAGO_TEST_CHECKOUT=true');
+    if (env.MERCADOPAGO_WORKER_URL) {
+      const worker = new URL(env.MERCADOPAGO_WORKER_URL);
+      if (worker.protocol !== 'https:' || worker.username || worker.password ||
+          worker.search || worker.hash || worker.pathname !== '/') {
+        throw new Error('MERCADOPAGO_WORKER_URL must be an HTTPS origin');
+      }
+      args.push(`--dart-define=MERCADOPAGO_WORKER_URL=${worker.origin}`);
+    }
+  }
+  return args;
 }

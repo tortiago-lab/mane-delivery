@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../../services/mercadopago_checkout_service.dart';
+import 'mercadopago_test_screen.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -31,7 +34,8 @@ const Color _borderColor = Color(0xFFE8E8E8);
 const Color _successColor = Color(0xFF218C4A);
 
 // Public endpoint only; charging still requires server and merchant approval.
-const String _infinitePayWorkerUrl = InfinitePayCheckoutService.configuredWorkerUrl;
+const String _infinitePayWorkerUrl =
+    InfinitePayCheckoutService.configuredWorkerUrl;
 
 enum CheckoutResult { canceled, submitted }
 
@@ -118,7 +122,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       if (mounted) {
         setState(() {
           _infinitePayEnabled = false;
-          _infinitePayAvailabilityMessage = 'Disponível após atualização do aplicativo.';
+          _infinitePayAvailabilityMessage =
+              'Disponível após atualização do aplicativo.';
         });
       }
       return;
@@ -144,18 +149,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final handle = data['infinitePayHandle']?.toString().trim() ?? '';
       final verifiedHandle =
           data['infinitePayVerifiedHandle']?.toString().trim() ?? '';
-      final approved = data['infinitePayEnabled'] == true &&
+      final approved =
+          data['infinitePayEnabled'] == true &&
           handle.isNotEmpty &&
           verifiedHandle == handle &&
           data['active'] != false;
       var serverReady = false;
       if (approved) {
-        final response = await http.get(
-          Uri.parse(_infinitePayWorkerUrl).resolve('/health'),
-        ).timeout(const Duration(seconds: 8));
+        final response = await http
+            .get(Uri.parse(_infinitePayWorkerUrl).resolve('/health'))
+            .timeout(const Duration(seconds: 8));
         final health = response.statusCode == 200
-            ? jsonDecode(response.body) : null;
-        serverReady = health is Map &&
+            ? jsonDecode(response.body)
+            : null;
+        serverReady =
+            health is Map &&
             health['service'] == 'mane-delivery-pagamentos' &&
             health['livePaymentsEnabled'] == true;
       }
@@ -167,15 +175,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             : approved
             ? 'Pix ou cartão com confirmação automática'
             : !snapshot.exists
-                ? 'Cadastro do restaurante não localizado.'
-                : data['infinitePayEnabled'] != true
-                    ? 'Aguardando ativação pelo administrador.'
-                    : handle.isEmpty || verifiedHandle != handle
-                        ? 'Aguardando verificação da conta recebedora.'
-                        : 'Indisponível para este restaurante.';
+            ? 'Cadastro do restaurante não localizado.'
+            : data['infinitePayEnabled'] != true
+            ? 'Aguardando ativação pelo administrador.'
+            : handle.isEmpty || verifiedHandle != handle
+            ? 'Aguardando verificação da conta recebedora.'
+            : 'Indisponível para este restaurante.';
       });
     } on FirebaseException catch (error) {
-      debugPrint('InfinitePay: falha ao consultar restaurante $restaurantId: ${error.code}');
+      debugPrint(
+        'InfinitePay: falha ao consultar restaurante $restaurantId: ${error.code}',
+      );
       if (mounted) {
         setState(() {
           _infinitePayEnabled = false;
@@ -912,6 +922,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return 'Escolher pagamento';
     }
 
+    if (_paymentMethod == 'Mercado Pago (teste)') {
+      return 'Simular pagamento';
+    }
     if (_paymentMethod == 'InfinitePay') {
       return 'Pagar pela InfinitePay';
     }
@@ -1082,6 +1095,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // A aprovação pode mudar enquanto o cliente mantém o cardápio aberto.
     // Atualizar ANTES da lista, sem permitir cobrança se a consulta falhar.
     await _loadInfinitePayAvailability();
+    final mercadoPagoTestAvailable = await MercadoPagoCheckoutService.available(
+      widget.restaurantId,
+    );
     if (!mounted) return;
 
     final previousMethod = _paymentMethod;
@@ -1093,6 +1109,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return PaymentMethodSheet(
+          mercadoPagoTestAvailable: mercadoPagoTestAvailable,
           infinitePayVisible: _infinitePayWorkerUrl.isNotEmpty,
           selectedMethod: _paymentMethod,
           infinitePayEnabled: _infinitePayEnabled,
@@ -1116,6 +1133,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // No Pix, um único toque na opção já inicia o fluxo completo.
     // Não fazemos uma chamada recursiva para _confirmOrder, evitando que o
     // usuário precise selecionar Pix novamente.
+    if (selectedMethod == 'Mercado Pago (teste)' && mounted) {
+      await _startMercadoPagoTest();
+      return;
+    }
     if (selectedMethod == 'InfinitePay' && mounted) {
       await Future<void>.delayed(Duration.zero);
       if (!mounted) return;
@@ -1268,43 +1289,165 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       'address': _deliveryAddress,
       'description': _deliveryDescriptionController.text.trim(),
       'total': _total,
-      'items': widget.items.map((item) => {
-        'productId': item.produto.id,
-        'quantity': item.quantidade,
-        'unitPrice': item.valorUnitario,
-        'observation': item.observacao,
-        'extras': item.adicionaisSelecionados.map((extra) => extra.id).toList()..sort(),
-      }).toList(),
+      'items': widget.items
+          .map(
+            (item) => {
+              'productId': item.produto.id,
+              'quantity': item.quantidade,
+              'unitPrice': item.valorUnitario,
+              'observation': item.observacao,
+              'extras':
+                  item.adicionaisSelecionados.map((extra) => extra.id).toList()
+                    ..sort(),
+            },
+          )
+          .toList(),
     });
     final identity = await PendingInfinitePayOrderStore(preferences).reserve(
-      uid: user.uid, restaurantId: widget.restaurantId, cartSignature: signature,
-      createOrderId: () => FirebaseFirestore.instance.collection('pedidos').doc().id,
+      uid: user.uid,
+      restaurantId: widget.restaurantId,
+      cartSignature: signature,
+      createOrderId: () =>
+          FirebaseFirestore.instance.collection('pedidos').doc().id,
       now: DateTime.now(),
       checkServer: (id) async {
-        final doc = await FirebaseFirestore.instance.collection('pedidos').doc(id)
+        final doc = await FirebaseFirestore.instance
+            .collection('pedidos')
+            .doc(id)
             .get(const GetOptions(source: Source.server))
             .timeout(const Duration(seconds: 15));
         if (!doc.exists) return PendingInfinitePayState.missing;
         final data = doc.data()!;
-        if (data['customerId'] != user.uid || data['restaurantId'] != widget.restaurantId ||
+        if (data['customerId'] != user.uid ||
+            data['restaurantId'] != widget.restaurantId ||
             data['paymentMethod'] != 'InfinitePay') {
-          throw StateError('Não foi possível conferir a tentativa anterior. Consulte seus pedidos.');
+          throw StateError(
+            'Não foi possível conferir a tentativa anterior. Consulte seus pedidos.',
+          );
         }
         return data['status'] == 'Aguardando pagamento' &&
-            data['paymentStatus'] == 'Aguardando pagamento'
-            ? PendingInfinitePayState.pending : PendingInfinitePayState.completed;
+                data['paymentStatus'] == 'Aguardando pagamento'
+            ? PendingInfinitePayState.pending
+            : PendingInfinitePayState.completed;
       },
     );
-    final order = OrderRecord(id: '#${identity.orderId}',
-      restaurantName: widget.restaurantName, total: _total,
-      paymentMethod: 'InfinitePay', deliveryAddress: _deliveryAddress!,
-      createdAt: identity.createdAt, status: OrderStatus.awaitingPayment);
+    final order = OrderRecord(
+      id: '#${identity.orderId}',
+      restaurantName: widget.restaurantName,
+      total: _total,
+      paymentMethod: 'InfinitePay',
+      deliveryAddress: _deliveryAddress!,
+      createdAt: identity.createdAt,
+      status: OrderStatus.awaitingPayment,
+    );
     _pendingPixOrder = order;
     return order;
   }
 
+  Future<void> _startMercadoPagoTest() async {
+    if (!mounted ||
+        _confirmingOrder ||
+        _pixFlowActive ||
+        !MercadoPagoCheckoutService.testEnabled) {
+      return;
+    }
+    if (_discount > 0) {
+      _showMessage('Remova o cupom para simular este pagamento.', error: true);
+      return;
+    }
+    if (!await _requireCompleteProfile() ||
+        !mounted ||
+        !await _ensureDeliveryFeeSelected() ||
+        !mounted) {
+      return;
+    }
+    setState(() => _confirmingOrder = true);
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) throw StateError('Cliente sem autenticação.');
+      final preferences = await SharedPreferences.getInstance();
+      final signature = jsonEncode({
+        'restaurantId': widget.restaurantId,
+        'total': _total,
+        'address': _deliveryAddress,
+        'items': widget.items
+            .map(
+              (item) => {
+                'id': item.produto.id,
+                'quantity': item.quantidade,
+                'unitPrice': item.valorUnitario,
+                'extras':
+                    item.adicionaisSelecionados
+                        .map((extra) => extra.id)
+                        .toList()
+                      ..sort(),
+              },
+            )
+            .toList(),
+      });
+      final identity = await PendingInfinitePayOrderStore(preferences).reserve(
+        uid: user.uid,
+        restaurantId: widget.restaurantId,
+        cartSignature: signature,
+        namespace: 'mercadopago_test',
+        now: DateTime.now(),
+        createOrderId: () => FirebaseFirestore.instance
+            .collection('mercadopago_test_orders')
+            .doc()
+            .id,
+        checkServer: (id) async {
+          final doc = await FirebaseFirestore.instance
+              .collection('mercadopago_test_orders')
+              .doc(id)
+              .get(const GetOptions(source: Source.server));
+          if (!doc.exists) return PendingInfinitePayState.missing;
+          if (doc.data()?['customerId'] != user.uid) {
+            throw StateError('Simulação não identificada.');
+          }
+          return (doc.data()?['status'] == 'Simulação aprovada' ||
+                  doc.data()?['paymentStatus'] == 'Recusado (teste)')
+              ? PendingInfinitePayState.completed
+              : PendingInfinitePayState.pending;
+        },
+      );
+      await FirebaseOrderService.createMercadoPagoTestOrder(
+        orderId: identity.orderId,
+        restaurantId: widget.restaurantId,
+        items: widget.items,
+        itemCount: widget.itemCount,
+        subtotal: widget.subtotal,
+        deliveryFee: _effectiveDeliveryFee,
+        total: _total,
+      );
+      if (!mounted) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => MercadoPagoTestScreen(orderId: identity.orderId),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        _showMessage(
+          'Não foi possível abrir a simulação. Tente novamente no mesmo carrinho.',
+          error: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _confirmingOrder = false;
+          _paymentMethod = null;
+        });
+      }
+    }
+  }
+
   Future<void> _startInfinitePayFlow() async {
-    if (!mounted || _confirmingOrder || _pixFlowActive || !_infinitePayEnabled ||
+    if (!mounted ||
+        _confirmingOrder ||
+        _pixFlowActive ||
+        !_infinitePayEnabled ||
         _infinitePayWorkerUrl.isEmpty) {
       return;
     }
@@ -1347,7 +1490,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         deliveryDescription: _deliveryDescriptionController.text.trim(),
         createdAt: order.createdAt,
       );
-      final checkout = await InfinitePayCheckoutService().createCheckout(orderId: order.id);
+      final checkout = await InfinitePayCheckoutService().createCheckout(
+        orderId: order.id,
+      );
       final opened = await launchUrl(checkout, webOnlyWindowName: '_self');
       if (!opened) {
         throw StateError('O navegador não abriu a InfinitePay.');
@@ -1437,6 +1582,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
+      if (_paymentMethod == 'Mercado Pago (teste)') {
+        await _startMercadoPagoTest();
+        return;
+      }
       if (_paymentMethod == 'InfinitePay') {
         await _startInfinitePayFlow();
         return;

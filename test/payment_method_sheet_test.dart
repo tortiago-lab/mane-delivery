@@ -7,6 +7,7 @@ void main() {
     WidgetTester tester, {
     bool visible = true,
     bool enabled = false,
+    bool mercadoPago = false,
     ValueChanged<String?>? onResult,
   }) async {
     await tester.pumpWidget(
@@ -20,6 +21,7 @@ void main() {
                   isScrollControlled: true,
                   builder: (_) => PaymentMethodSheet(
                     selectedMethod: null,
+                    mercadoPagoTestAvailable: mercadoPago,
                     infinitePayVisible: visible,
                     infinitePayEnabled: enabled,
                     infinitePayMessage: enabled
@@ -104,4 +106,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(result, 'Dinheiro');
   });
+  testWidgets(
+    'Mercado Pago permanece oculto até teste autorizado e retorna opção de simulação',
+    (tester) async {
+      await openSheet(tester, visible: false);
+      expect(find.text('Mercado Pago (teste)'), findsNothing);
+      Navigator.of(tester.element(find.byType(PaymentMethodSheet))).pop();
+      await tester.pumpAndSettle();
+      String? result;
+      await openSheet(
+        tester,
+        visible: false,
+        mercadoPago: true,
+        onResult: (value) => result = value,
+      );
+      await tester.tap(find.text('Mercado Pago (teste)'));
+      await tester.pumpAndSettle();
+      expect(result, 'Mercado Pago (teste)');
+    },
+  );
 }

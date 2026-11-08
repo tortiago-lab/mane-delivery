@@ -14,6 +14,11 @@ test('URL alternativa HTTPS válida é preservada', () => {
 test('valor vazio desativa também o default do Flutter', () => {
   assert.equal(webBuildArgs({ INFINITEPAY_WORKER_URL: ' ' }).at(-1), '--dart-define=INFINITEPAY_WORKER_URL=');
 });
+test('Mercado Pago teste precisa ser habilitado explicitamente no build', () => {
+  assert.equal(webBuildArgs({}).some(x => x.includes('MERCADOPAGO')), false);
+  assert.ok(webBuildArgs({MERCADOPAGO_TEST_CHECKOUT:'true'}).includes('--dart-define=MERCADOPAGO_TEST_CHECKOUT=true'));
+  assert.throws(() => webBuildArgs({MERCADOPAGO_TEST_CHECKOUT:'true',MERCADOPAGO_WORKER_URL:'http://unsafe.example'}));
+});
 test('não aceita origem insegura, credenciais, caminho ou query', () => {
   for (const url of ['http://example.com', 'https://user:pass@example.com', 'https://example.com/checkout', 'https://example.com?x=1']) {
     assert.throws(() => webBuildArgs({ INFINITEPAY_WORKER_URL: url }));

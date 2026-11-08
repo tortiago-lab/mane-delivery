@@ -61,4 +61,21 @@ void main() {
       expect((await reserve(cart: 'novo-carrinho')).orderId, 'pedido_4');
     },
   );
+  test(
+    'simulação Mercado Pago não compartilha tentativa com pagamento antigo',
+    () async {
+      final old = await reserve();
+      final simulation = await store.reserve(
+        uid: 'cliente',
+        restaurantId: 'pizza-floripa',
+        cartSignature: 'carrinho',
+        namespace: 'mercadopago_test',
+        createOrderId: () => 'mp_teste',
+        now: now,
+        checkServer: (_) async => PendingInfinitePayState.pending,
+      );
+      expect(simulation.orderId, 'mp_teste');
+      expect((await reserve()).orderId, old.orderId);
+    },
+  );
 }

@@ -12,6 +12,49 @@ class FirebaseOrderService {
 
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  /// Simulations are isolated from live restaurant orders and push notifications.
+  static Future<void> createMercadoPagoTestOrder({
+    required String orderId,
+    required String restaurantId,
+    required List<ItemCarrinho> items,
+    required int itemCount,
+    required double subtotal,
+    required double deliveryFee,
+    required double total,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Cliente sem autenticação.');
+    final reference = _firestore
+        .collection('mercadopago_test_orders')
+        .doc(orderId);
+    final existing = await reference.get(
+      const GetOptions(source: Source.server),
+    );
+    if (existing.exists) {
+      if (existing.data()?['customerId'] != user.uid ||
+          existing.data()?['restaurantId'] != restaurantId) {
+        throw StateError('Não foi possível conferir a simulação anterior.');
+      }
+      return;
+    }
+    await reference.set({
+      'orderId': orderId,
+      'customerId': user.uid,
+      'restaurantId': restaurantId,
+      'items': items.map(_convertCartItem).toList(),
+      'itemCount': itemCount,
+      'subtotal': subtotal,
+      'deliveryFee': deliveryFee,
+      'discount': 0,
+      'total': total,
+      'paymentMethod': 'Mercado Pago (teste)',
+      'testMode': true,
+      'status': 'Aguardando pagamento',
+      'paymentStatus': 'Aguardando pagamento',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
   static String _cleanDeliveryAddress(String value) {
     final markerIndex = value.indexOf(_deliveryDescriptionMarker);
 
@@ -143,6 +186,9 @@ class FirebaseOrderService {
     String deliveryDescription = '',
     required DateTime createdAt,
   }) async {
+    if (paymentMethod == 'Mercado Pago (teste)') {
+      throw StateError('Simulações não podem criar pedidos reais.');
+    }
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
