@@ -84,10 +84,11 @@ MERCADOPAGO_MODE = "production"
 MERCADOPAGO_ENABLED = "false"
 ```
 
-O comando `npm run deploy:mercadopago-production` **prepara** o serviço, mas
+O comando `npm run deploy:mercadopago-production` e o alias
+`npm run deploy:pizza-floripa` **preparam** o serviço, mas
 não liga cobranças enquanto o perfil estiver OFF. Alterar somente essa flag
 para `true` é a etapa final de ativação, após credenciais, recebedor aprovado,
-publicações e validação do fluxo. Os perfis padrão/Pizza Floripa continuam OFF;
+publicações e validação do fluxo. Os perfis padrão e de produção continuam OFF;
 o perfil de teste habilita somente usuários de teste autorizados.
 
 No cliente, o instalador revisado é `scripts/aplicar-mercadopago-producao-local.mjs`.
@@ -119,3 +120,9 @@ As compilações web do cliente e painel são verificadas separadamente.
 Ainda falta executar a aplicação com a conta real habilitada pelo Mercado Pago,
 conferir as exigências do Payment Brick e a recepção/estorno/notificação efetivos.
 Não declarar recebimentos reais funcionando apenas pelo sucesso do build.
+
+A conta `246001518` foi conferida pela API `/users/me` com a credencial
+produtiva salva no Worker. O perfil de produção fixa esse recebedor à
+`pizza-floripa`; a aprovação no Firestore e a liberação global permanecem
+etapas separadas. O diagnóstico `/mercadopago/connection` não cria cobranças
+e não retorna tokens, nome, e-mail ou dados bancários.
