@@ -83,3 +83,53 @@ test('already optimized banners keep custom layout without duplicate fields', t 
   assert.match(result.stdout, /0 arquivo\(s\)/);
   assert.equal(read(cwd, promo), before);
 });
+
+const restaurantStream = `  late final Stream<QuerySnapshot<Map<String, dynamic>>> _restaurantsStream =
+      FirebaseFirestore.instance.collection('restaurantes').snapshots();\n`;
+
+test('reuses a stream already declared at a different location in local home', t => {
+  const cwd = fixture(t);
+  edit(cwd, home, text => text.replace(
+    '  final TextEditingController _searchController = TextEditingController();',
+    '  final TextEditingController _searchController = TextEditingController();\n' + restaurantStream,
+  ) + '\n// Preserve home customization.\n');
+  succeeded(apply(cwd));
+  assert.equal(read(cwd, home).split(' _restaurantsStream =').length - 1, 1);
+  assert.ok(read(cwd, home).includes('stream: _restaurantsStream,'));
+  assert.ok(read(cwd, home).includes('// Preserve home customization.'));
+  const second = apply(cwd);
+  succeeded(second);
+  assert.match(second.stdout, /0 arquivo\(s\)/);
+});
+
+test('repairs the duplicate stream left by the previous updater', t => {
+  const cwd = fixture(t, target);
+  edit(cwd, home, text => text.replace(restaurantStream, restaurantStream + '\n' + restaurantStream)
+    + '\n// Preserve existing layout.\n');
+  succeeded(apply(cwd));
+  assert.equal(read(cwd, home).split(' _restaurantsStream =').length - 1, 1);
+  assert.ok(read(cwd, home).includes('// Preserve existing layout.'));
+  const second = apply(cwd);
+  succeeded(second);
+  assert.match(second.stdout, /0 arquivo\(s\)/);
+});
+
+test('different queries with the same field name require review and stop all writes', t => {
+  const cwd = fixture(t, target);
+  edit(cwd, home, text => text.replace(restaurantStream,
+    restaurantStream + restaurantStream.replace("collection('restaurantes')", "collection('custom_restaurants')")));
+  const before = read(cwd, home);
+  const result = apply(cwd);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Declaracoes diferentes de _restaurantsStream/);
+  assert.equal(read(cwd, home), before);
+});
+
+test('preexisting banner streams are not duplicated by the optimization', t => {
+  const cwd = fixture(t);
+  edit(cwd, promo, text => text.replace('  Timer? _timer;', `  Timer? _timer;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _bannersStream =
+      FirebaseFirestore.instance.collection('admin_banners').snapshots();`));
+  succeeded(apply(cwd));
+  assert.equal(read(cwd, promo).split(' _bannersStream =').length - 1, 1);
+});

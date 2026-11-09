@@ -185,17 +185,39 @@ const performancePaths=new Set([
  'lib/services/product_image_url.dart',
  'lib/widgets/restaurant/continuous_banner_pager.dart',
 ]);
+function deduplicatePerformanceStreams(path,text){
+ const fields={
+  'lib/screens/home/home_screen.dart':['_restaurantsStream','restaurantes'],
+  'lib/screens/home/promo_banner.dart':['_bannersStream','admin_banners'],
+ };
+ const field=fields[path];
+ if(!field)return text;
+ const [name,collection]=field;
+ // Only identical, known queries can be removed. A customized initializer
+ // requires review rather than guessing which query the restaurant intended.
+ const declaration=new RegExp(String.raw`^[ \t]*(?:late\s+)?final\s+Stream\s*<\s*QuerySnapshot\s*<\s*Map\s*<\s*String\s*,\s*dynamic\s*>\s*>\s*>\s+${name}\s*=\s*FirebaseFirestore\s*\.\s*instance\s*\.\s*collection\s*\(\s*['"]${collection}['"]\s*\)\s*\.\s*snapshots\s*\(\s*\)\s*;[ \t]*(?:\n(?:[ \t]*\n)*|$)`,'gm');
+ const declarations=[...text.matchAll(declaration)];
+ const assignments=text.match(new RegExp(String.raw`\b${name}\s*(?:=|;)`,'g'))??[];
+ if(assignments.length>1&&assignments.length!==declarations.length)throw Error('Declaracoes diferentes de '+name+' em '+path+'. Envie esse arquivo para revisar; nada foi aplicado.');
+ if(declarations.length<2)return text;
+ let seen=false;
+ return text.replace(declaration,match=>{
+  if(seen)return '';
+  seen=true;
+  return match.trimEnd()+'\n';
+ });
+}
 function mergePerformanceFile(path,previous,target){
  const base=normalize(git('show',performanceBase+':'+path));
  const directory=mkdtempSync(join(tmpdir(),'mane-client-merge-'));
  try{
   const ours=join(directory,'local.dart'),ancestor=join(directory,'base.dart'),theirs=join(directory,'updated.dart');
-  writeFileSync(ours,normalize(previous.toString('utf8')));
+  writeFileSync(ours,deduplicatePerformanceStreams(path,normalize(previous.toString('utf8'))));
   writeFileSync(ancestor,base);
   writeFileSync(theirs,normalize(target));
   const result=spawnSync('git',['merge-file','-p','--',ours,ancestor,theirs],{encoding:'utf8',maxBuffer:8*1024*1024});
   if(result.error||result.status!==0)throw Error('Alteracoes locais em conflito: '+path+'. Envie esse arquivo para revisar; nada foi aplicado.');
-  return result.stdout;
+  return deduplicatePerformanceStreams(path,result.stdout);
  }finally{rmSync(directory,{recursive:true,force:true});}
 }
 const plans=[];
