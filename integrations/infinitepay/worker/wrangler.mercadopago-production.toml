@@ -18,3 +18,8 @@ ALLOWED_ORIGINS = "https://manedeliveryapp.com.br,https://mane-delivery-cliente.
 # Runtime variables retained from Dashboard:
 # MERCADOPAGO_PUBLIC_KEY. Store and collector above are the verified binding.
 # Secrets: MERCADOPAGO_ACCESS_TOKEN, MERCADOPAGO_WEBHOOK_SECRET.
+
+# Scans newly updated orders even when the customer closes the browser.
+# The handler performs no reads/sends unless WHATSAPP_NOTIFICATIONS_ENABLED=true.
+[triggers]
+crons = ["* * * * *"]

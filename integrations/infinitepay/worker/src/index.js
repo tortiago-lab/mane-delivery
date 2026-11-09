@@ -1,3 +1,4 @@
+import { dispatchWhatsappOrders, whatsappRoute } from './whatsapp-notifications.mjs';
 import { mercadoPagoRoute } from './mercadopago.mjs';
 import { startCheckout } from './checkout.mjs';
 import { classifyInfinitePayNotification } from './webhook-event.mjs';
@@ -212,6 +213,11 @@ async function confirmWebhook(request, env) {
 }
 
 export default {
+  scheduled(_event, env, ctx) {
+    ctx.waitUntil(dispatchWhatsappOrders(env).catch(() => {
+      console.error('WhatsApp: dispatch_unavailable');
+    }));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('origin') || '';
@@ -244,6 +250,10 @@ export default {
         headers,
       });
     };
+    if (url.pathname.startsWith('/whatsapp/')) {
+      try { return await whatsappRoute(request, env); }
+      catch (_) { return json({error: 'whatsapp_unavailable'}, 503); }
+    }
     if (url.pathname.startsWith('/mercadopago/')) {
       return withCors(await mercadoPagoRoute(request, env));
     }
