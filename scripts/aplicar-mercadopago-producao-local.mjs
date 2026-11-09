@@ -9,6 +9,7 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
+  ["lib/screens/profile/profile_screen.dart", ["db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
   [
     "firestore.rules",
     [

@@ -31,6 +31,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   final TextEditingController _nameController = TextEditingController();
 
+  final TextEditingController _emailController = TextEditingController();
+
   final TextEditingController _phoneController = TextEditingController();
 
   final TextEditingController _streetController = TextEditingController();
@@ -73,6 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _emailController.dispose();
     _phoneController.dispose();
     _streetController.dispose();
     _numberController.dispose();
@@ -114,6 +117,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           : <String, dynamic>{};
 
       _nameController.text = data?['name']?.toString() ?? '';
+
+      _emailController.text =
+          data?['email']?.toString() ?? _currentUser?.email ?? '';
 
       _phoneController.text = data?['phone']?.toString() ?? '';
 
@@ -257,6 +263,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         'userId': user.uid,
         'name': _nameController.text.trim(),
         'phone': phone,
+        'email': _emailController.text.trim(),
         'address': {
           'street': _streetController.text.trim(),
           'number': _numberController.text.trim(),
@@ -474,9 +481,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (_loading) {
       return const SizedBox(
         height: 340,
-        child: Center(
-          child: CircularProgressIndicator(color: _accentColor),
-        ),
+        child: Center(child: CircularProgressIndicator(color: _accentColor)),
       );
     }
 
@@ -577,6 +582,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(11),
                 ],
+              ),
+              const SizedBox(height: 13),
+              _buildTextField(
+                controller: _emailController,
+                label: 'E-mail (opcional)',
+                icon: Icons.alternate_email_rounded,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                inputFormatters: [LengthLimitingTextInputFormatter(254)],
+                validator: (value) {
+                  final email = value?.trim() ?? '';
+                  if (email.isEmpty) return null;
+                  return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)
+                      ? null
+                      : 'Informe um e-mail válido.';
+                },
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Facilita os próximos pagamentos online.',
+                style: TextStyle(color: _mutedColor, fontSize: 12),
               ),
             ],
           ),
@@ -849,9 +876,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String? Function(String?)? validator,
     List<TextInputFormatter>? inputFormatters,
     ValueChanged<String>? onSubmitted,
+    Iterable<String>? autofillHints,
   }) {
     return TextFormField(
       controller: controller,
+      autofillHints: autofillHints,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       textCapitalization: textCapitalization,
@@ -916,6 +945,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               label: 'Telefone',
               value: _formatPhone(_phoneController.text),
             ),
+            if (_emailController.text.trim().isNotEmpty) ...[
+              const SizedBox(height: 13),
+              Container(height: 1, color: _borderColor),
+              const SizedBox(height: 13),
+              _buildInformationItem(
+                icon: Icons.alternate_email_rounded,
+                label: 'E-mail',
+                value: _emailController.text.trim(),
+              ),
+            ],
           ],
         ),
         const SizedBox(height: 16),
@@ -1053,11 +1092,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          const Icon(
-            Icons.auto_awesome_rounded,
-            color: _accentColor,
-            size: 24,
-          ),
+          const Icon(Icons.auto_awesome_rounded, color: _accentColor, size: 24),
         ],
       ),
     );
