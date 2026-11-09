@@ -83,3 +83,29 @@ class MercadoPagoPaymentScreen extends StatelessWidget {
           ),
   );
 }
+
+/// Back returns to the existing checkout with its cart and pending payment.
+/// Only explicit tracking/cancellation results may change the parent flow.
+Future<void> openMercadoPagoPayment(
+  BuildContext context, {
+  required String orderId,
+  required String initialPaymentMethod,
+  required VoidCallback onCancelled,
+  required VoidCallback onTrack,
+}) async {
+  final result = await Navigator.push<bool>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => MercadoPagoPaymentScreen(
+        orderId: orderId,
+        initialPaymentMethod: initialPaymentMethod,
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  if (result == false) {
+    onCancelled();
+  } else if (result == true) {
+    onTrack();
+  }
+}

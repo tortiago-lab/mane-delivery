@@ -24,6 +24,7 @@ const files=[
   [
     "lib/screens/checkout/checkout_screen.dart",
     [
+      "626959c62297a38b61b04d6bb74e14b38406ea1fee813330fd77f8173a79bcfd",
       "fd45eebab4e9708458767f201587ebf4417e961f6578715c3525b4b2f149cdf6",
       "2d9dbfbeff395a4be295f9a2477bac27f59564e340714354c5ccef37dc8070dd",
       "acef72a8d29c33e891fcb33310f3c97221f47f70a0a892bd63c1f5d235a162d1",
@@ -34,6 +35,7 @@ const files=[
   [
     "lib/screens/checkout/mercadopago_test_screen.dart",
     [
+      "c5a38ecab928b0ae38511b2908bc7444b515a5c06d2abb9d95d630cc3130e442",
       "56da5a9740b0ce94e6922e6b452d4e7ef925700f570d7605f7d6b42b8b3c07b4",
       "9f5d86ea70fc99e3edcdcd9843b7ac94a7814ac1382b648fdec659bdd4e5311f"
     ]

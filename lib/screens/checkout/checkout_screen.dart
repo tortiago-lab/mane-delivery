@@ -1472,28 +1472,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         // The server order and its recovery ID are already saved.
       }
       if (!mounted) return;
-      // Leave this checkout route once an online order exists. Returning to the
-      // menu must not convert this pending charge into another payment method.
-      final track = await Navigator.push<bool>(
+      await openMercadoPagoPayment(
         context,
-        MaterialPageRoute(
-          builder: (_) => MercadoPagoPaymentScreen(
-            orderId: identity.orderId,
-            initialPaymentMethod: _paymentMethod == 'Mercado Pago Pix'
-                ? 'pix'
-                : 'card',
-          ),
-        ),
+        orderId: identity.orderId,
+        initialPaymentMethod: _paymentMethod == 'Mercado Pago Pix'
+            ? 'pix'
+            : 'card',
+        onCancelled: () {
+          setState(() {
+            _paymentMethod = null;
+            _pendingMercadoPagoOrder = null;
+          });
+        },
+        onTrack: () => _openOrderTracking(order),
       );
-      if (!mounted) return;
-      if (track == false) {
-        setState(() {
-          _paymentMethod = null;
-          _pendingMercadoPagoOrder = null;
-        });
-        return;
-      }
-      _openOrderTracking(order);
     } catch (_) {
       if (mounted) {
         _showMessage(
