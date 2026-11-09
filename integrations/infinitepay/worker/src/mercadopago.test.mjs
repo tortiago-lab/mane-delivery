@@ -108,7 +108,7 @@ test('signed webhook still verifies the provider before confirming',async()=>moc
 }));
 test('card payment forwards SDK token instead of card number or security code',async()=>mocked({},async seen=>{
  const r=await worker.fetch(req('payments',{orderId:'order-mp',formData:{payment_method_id:'visa',token:'fixture-card-token',installments:1,card_number:'DO_NOT_FORWARD',security_code:'DO_NOT_FORWARD',payer:{email:'fixture@example.com',identification:{type:'CPF',number:'12345678909'}}}}),env);
- assert.equal(r.status,200);assert.equal(seen.charges[0].token,'fixture-card-token');assert.equal(seen.charges[0].card_number,undefined);assert.equal(seen.charges[0].security_code,undefined);
+ assert.equal(r.status,200);assert.equal(seen.charges[0].token,'fixture-card-token');assert.equal(seen.charges[0].installments,1);assert.equal(seen.charges[0].card_number,undefined);assert.equal(seen.charges[0].security_code,undefined);
 }));
 
 const liveEnv={...env,MERCADOPAGO_MODE:'production',MERCADOPAGO_ENABLED:'true',MERCADOPAGO_ACCESS_TOKEN:'APP_USR-production-fixture',MERCADOPAGO_PUBLIC_KEY:'APP_USR-public-fixture',MERCADOPAGO_COLLECTOR_ID:'42',MERCADOPAGO_WEBHOOK_SECRET:'live-fixture-secret'};
@@ -222,3 +222,16 @@ test('guest cannot reveal test checkout availability',async()=>mocked({},async()
  const r=await worker.fetch(new Request('https://worker.example/mercadopago/availability?restaurantId=pizza-floripa'),env);
  assert.equal((await r.json()).available,false);
 }));
+
+
+test('card checkout rejects installments before reserving or charging in both modes',async()=>{
+ for(const production of [false,true]){
+  for(const installments of [2,12,0,-1,1.5,'1',null])await mocked({production},async seen=>{
+   const r=await worker.fetch(req('payments',{orderId:'order-mp',formData:{payment_method_id:'visa',token:'fixture-card-token',installments,payer:{email:'fixture@example.com'}}}),production?liveEnv:env);
+   assert.equal(r.status,400);
+   assert.equal((await r.json()).error,'installments_not_allowed');
+   assert.equal(seen.charges.length,0);
+   assert.equal(seen.commits.length,0);
+  });
+ }
+});

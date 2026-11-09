@@ -77,6 +77,7 @@ const files=[
   [
     "lib/widgets/checkout/payment_method_sheet.dart",
     [
+      "870ffc207e84b4482ee9e6b8e45a45b1d91e2cb9db6a8329caee3ef2b85ed4bf",
       "6b34947861a712693b1397b7287065d010d73532fc4c1a787771aa2c2009c3c7",
       "f56a4f5a13664d4d8afab4e94394617636b0437bb2b4a21b4bde29e9e0d3d8f9",
       "bc9f8d145170967205eac5dbd41a687a409b6168c99ee95921b25ce8d21fbf4d",
@@ -136,6 +137,7 @@ const files=[
   [
     "web/mercadopago-checkout.js",
     [
+      "455f9a8d2afcb9a7c996e9b5fc0bd2d8031910eafd3a80930663c4c9dc523760",
       "d347a8da336b58ed329f96270fa04a47f53b93ec03aed26d8183539afc75d96a",
       "a8666e94d1738a96812a8d6e3a012730f0dd0535590798a31a72baa5bdacf1f6",
       "048634f5c557c82bcd9e865b9842d418ebd226bafcc882c76214d019762b5f2d",

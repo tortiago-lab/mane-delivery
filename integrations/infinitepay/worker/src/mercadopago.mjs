@@ -137,8 +137,9 @@ export function paymentBody(form,context){
  if(typeof method!=='string'||!/^[a-z0-9_]{1,40}$/.test(method))throw new PaymentError('invalid_payment_method',400);
  const body={transaction_amount:context.priced.amountCents/100,description:context.live?'Pedido Mané Delivery':'Simulação Mané Delivery',external_reference:context.orderId,payment_method_id:method,payer:{email:form.payer.email}};
  if(method!=='pix'){
-  if(typeof form.token!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(form.token)||!Number.isInteger(form.installments)||form.installments<1||form.installments>12)throw new PaymentError('invalid_card_token',400);
-  body.token=form.token;body.installments=form.installments;
+  if(typeof form.token!=='string'||!/^[A-Za-z0-9_-]{1,200}$/.test(form.token))throw new PaymentError('invalid_card_token',400);
+  if(form.installments!==1)throw new PaymentError('installments_not_allowed',400);
+  body.token=form.token;body.installments=1;
   if(form.issuer_id!==undefined&&/^\d{1,20}$/.test(String(form.issuer_id)))body.issuer_id=String(form.issuer_id);
  }
  const identification=form.payer.identification;

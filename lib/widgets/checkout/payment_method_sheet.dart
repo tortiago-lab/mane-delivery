@@ -90,6 +90,7 @@ class PaymentMethodSheet extends StatelessWidget {
                       icon: Icons.credit_card_rounded,
                       title: 'Cartão online',
                       value: 'Mercado Pago',
+                      subtitle: 'À vista · 1x',
                     ),
                   ] else ...[
                     _buildOption(
