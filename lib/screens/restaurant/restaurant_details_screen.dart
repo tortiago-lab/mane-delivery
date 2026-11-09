@@ -14,6 +14,7 @@ import '../../services/mane_smart_recommendation_service.dart';
 import '../../services/product_image_url.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../../widgets/restaurant/restaurant_summary.dart';
+import '../../widgets/restaurant/continuous_banner_pager.dart';
 import '../../widgets/cart/cart_suggestion_card.dart';
 import '../checkout/checkout_screen.dart';
 import '../auth/checkout_identity_screen.dart';
@@ -129,12 +130,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   final Map<int, GlobalKey> _productCardKeys = {};
   bool _cartPulse = false;
 
-  final PageController _restaurantCarouselController = PageController(
-    viewportFraction: 1.0,
-  );
+  final GlobalKey<ContinuousBannerPagerState> _restaurantCarouselKey =
+      GlobalKey<ContinuousBannerPagerState>();
   int _restaurantCarouselPage = 0;
-  Timer? _restaurantCarouselTimer;
-  int _restaurantCarouselActiveImages = 0;
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _productsStream;
 
@@ -165,8 +163,6 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
   @override
   void dispose() {
-    _restaurantCarouselTimer?.cancel();
-    _restaurantCarouselController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -1576,43 +1572,6 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     );
   }
 
-  void _configureRestaurantCarouselAutoPlay(int activeImages) {
-    if (_restaurantCarouselActiveImages == activeImages &&
-        (_restaurantCarouselTimer?.isActive ?? false)) {
-      return;
-    }
-
-    _restaurantCarouselTimer?.cancel();
-    _restaurantCarouselActiveImages = activeImages;
-
-    if (activeImages < 2) {
-      return;
-    }
-
-    _restaurantCarouselTimer = Timer.periodic(
-      const Duration(milliseconds: 2500),
-      (_) {
-        if (!mounted || !_restaurantCarouselController.hasClients) {
-          return;
-        }
-
-        final nextPage = (_restaurantCarouselPage + 1) % activeImages;
-
-        _restaurantCarouselController.animateToPage(
-          nextPage,
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.easeInOutCubic,
-        );
-      },
-    );
-  }
-
-  void _restartRestaurantCarouselAutoPlay(int activeImages) {
-    _restaurantCarouselTimer?.cancel();
-    _restaurantCarouselActiveImages = 0;
-    _configureRestaurantCarouselAutoPlay(activeImages);
-  }
-
   List<String> _restaurantCarouselImages(Map<String, dynamic>? settings) {
     final images = <String>[];
 
@@ -1662,28 +1621,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     final activeImages = images
         .where((image) => image.trim().isNotEmpty)
         .length;
-    if (activeImages == 0) {
-      _restaurantCarouselTimer?.cancel();
-      _restaurantCarouselActiveImages = 0;
-      return const SizedBox.shrink();
-    }
-    final pageCount = activeImages;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) {
-        return;
-      }
-
-      if (_restaurantCarouselPage >= pageCount &&
-          _restaurantCarouselController.hasClients) {
-        _restaurantCarouselController.jumpToPage(0);
-        setState(() {
-          _restaurantCarouselPage = 0;
-        });
-      }
-
-      _configureRestaurantCarouselAutoPlay(activeImages);
-    });
+    final pageCount = activeImages == 0 ? 2 : activeImages;
 
     return Center(
       child: ConstrainedBox(
@@ -1709,7 +1647,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                       children: [
                         Expanded(
                           child: const Text(
-                            'Fotos do restaurante',
+                            'Destaques',
                             style: TextStyle(
                               color: textColor,
                               fontSize: 16,
@@ -1720,40 +1658,25 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                         if (!compact) ...[
                           _CarouselArrowButton(
                             icon: Icons.arrow_back_rounded,
-                            tooltip: 'Foto anterior',
+                            tooltip: 'Banner anterior',
                             onPressed: () {
                               if (activeImages < 2) {
                                 return;
                               }
 
-                              final target =
-                                  (_restaurantCarouselPage - 1 + activeImages) %
-                                  activeImages;
-
-                              _restaurantCarouselController.animateToPage(
-                                target,
-                                duration: const Duration(milliseconds: 380),
-                                curve: Curves.easeInOutCubic,
-                              );
+                              _restaurantCarouselKey.currentState?.previous();
                             },
                           ),
                           const SizedBox(width: 8),
                           _CarouselArrowButton(
                             icon: Icons.arrow_forward_rounded,
-                            tooltip: 'Próxima foto',
+                            tooltip: 'Próximo banner',
                             onPressed: () {
                               if (activeImages < 2) {
                                 return;
                               }
 
-                              final target =
-                                  (_restaurantCarouselPage + 1) % activeImages;
-
-                              _restaurantCarouselController.animateToPage(
-                                target,
-                                duration: const Duration(milliseconds: 380),
-                                curve: Curves.easeInOutCubic,
-                              );
+                              _restaurantCarouselKey.currentState?.next();
                             },
                           ),
                         ],
@@ -1769,21 +1692,14 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                     padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10),
                     child: AspectRatio(
                       aspectRatio: 3,
-                      child: PageView.builder(
-                        controller: _restaurantCarouselController,
-                        itemCount: pageCount,
-                        padEnds: false,
-                        physics: pageCount > 1
-                            ? const BouncingScrollPhysics()
-                            : const NeverScrollableScrollPhysics(),
-                        onPageChanged: (index) {
-                          if (!mounted) return;
-
-                          setState(() {
-                            _restaurantCarouselPage = index;
-                          });
-
-                          _restartRestaurantCarouselAutoPlay(activeImages);
+                      child: ContinuousBannerPager(
+                        key: _restaurantCarouselKey,
+                        count: pageCount,
+                        autoPlay: activeImages > 1,
+                        onIndexChanged: (index) {
+                          if (mounted) {
+                            setState(() => _restaurantCarouselPage = index);
+                          }
                         },
                         itemBuilder: (context, index) {
                           return _RestaurantCarouselPhoto(
@@ -1802,7 +1718,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(pageCount, (index) {
-                      final selected = index == _restaurantCarouselPage;
+                      final selected =
+                          index == _restaurantCarouselPage % pageCount;
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 220),
                         curve: Curves.easeOutCubic,

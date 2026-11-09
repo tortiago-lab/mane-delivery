@@ -9,12 +9,13 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
+  ["lib/widgets/restaurant/continuous_banner_pager.dart", []],
   ["lib/widgets/restaurant/restaurant_summary.dart", []],
   ["lib/widgets/cart/cart_suggestion_card.dart", []],
   ["lib/widgets/checkout/checkout_footer_layout.dart", ["bfc728d29fac8667846f7928fc5cb9b6e5115ba25634c41219d44492efe7b6e8"]],
   ["lib/services/checkout_google_sign_in.dart", ["4d4128eaf5b6fe13de5deb46e71f134dc188dda1b63801748878d5b1e59cb33d", ]],
   ["lib/screens/auth/checkout_identity_screen.dart", ["9f6d884753f6c7e186b5e9c4345225fa9345d43013fb088ecd50dea977202ca2", "92ce05d0ef354684a32ce2741c1da022d21c8c80246352d1016f8a25d4f62ce0"]],
-  ["lib/screens/restaurant/restaurant_details_screen.dart", ["693c78402e6ff491e8d92d38b2a968af6c34d866fc6ab2ae9985fd8df9d48cc5", "7b8b39c747c2c8117323dfc0bf1662ff2484fe51e481e368cc15c3691b737a5b", "83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
+  ["lib/screens/restaurant/restaurant_details_screen.dart", ["aaa527c8c0688e3b4cb749e6dc3b9b42115bcace60856ebfc16691b1022e21fb", "693c78402e6ff491e8d92d38b2a968af6c34d866fc6ab2ae9985fd8df9d48cc5", "7b8b39c747c2c8117323dfc0bf1662ff2484fe51e481e368cc15c3691b737a5b", "83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
   ["lib/services/customer_profile_validation.dart", []],
   ["lib/screens/profile/profile_screen.dart", ["0eb0ee1eb307609bdebfc9b5b9d3667647fb9e8cffedc0a98ac720b38b024366", "33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
   [
@@ -157,13 +158,18 @@ const legacySuggestion="  Widget _buildManeSmartCartCard({\n    required Produto
 const currentSuggestion="  Widget _buildManeSmartCartCard({\n    required Produto suggestion,\n    required VoidCallback onDismiss,\n    required VoidCallback onAdd,\n  }) => CartSuggestionCard(\n    product: suggestion,\n    onDismiss: onDismiss,\n    onAdd: onAdd,\n  );\n\n";
 const suggestionImport="import '../../widgets/cart/cart_suggestion_card.dart';";
 const restaurantSummaryImport="import '../../widgets/restaurant/restaurant_summary.dart';";
-const restaurantSections=[{"start": "  Widget _buildRestaurantSummary({", "end": "  Widget _restaurantInformationLine(", "accepted": ["e07941a110a8869cac09dfe3e496aae410b71a4e92566b98c714ae7c53b5dfe0"]}, {"start": "  Widget _buildRestaurantCarousel({", "end": "  Widget _buildSearchField()", "accepted": ["550bd0497f42dcbadcba8401284c31650d54cc17b3af07830bef1d69613cb7c2"]}];
+const restaurantSections=[{"start": "  Widget _buildRestaurantSummary({", "end": "  Widget _restaurantInformationLine(", "accepted": ["e07941a110a8869cac09dfe3e496aae410b71a4e92566b98c714ae7c53b5dfe0"]}, {"start": "  Widget _buildRestaurantCarousel({", "end": "  Widget _buildSearchField()", "accepted": ["676d5f8924c02a3e6be0ed1aa7224df6cb45eee0baa370f45e03b4485de588e2", "550bd0497f42dcbadcba8401284c31650d54cc17b3af07830bef1d69613cb7c2"]}];
 function reviewedSection(text,start,end){
  if(text.split(start).length!==2||text.split(end).length!==2)throw Error('Secao do restaurante precisa ser revisada. Nada foi aplicado.');
  const a=text.indexOf(start),b=text.indexOf(end,a);
  if(b<0)throw Error('Fim da secao do restaurante nao encontrado. Nada foi aplicado.');
  return text.slice(a,b);
 }
+const oldCarouselFields="  final PageController _restaurantCarouselController = PageController(\n    viewportFraction: 1.0,\n  );\n  int _restaurantCarouselPage = 0;\n  Timer? _restaurantCarouselTimer;\n  int _restaurantCarouselActiveImages = 0;\n\n";
+const newCarouselFields="  final GlobalKey<ContinuousBannerPagerState> _restaurantCarouselKey = GlobalKey<ContinuousBannerPagerState>();\n  int _restaurantCarouselPage = 0;\n\n";
+const oldCarouselMethods="  void _configureRestaurantCarouselAutoPlay(int activeImages) {\n    if (_restaurantCarouselActiveImages == activeImages &&\n        (_restaurantCarouselTimer?.isActive ?? false)) {\n      return;\n    }\n\n    _restaurantCarouselTimer?.cancel();\n    _restaurantCarouselActiveImages = activeImages;\n\n    if (activeImages < 2) {\n      return;\n    }\n\n    _restaurantCarouselTimer = Timer.periodic(\n      const Duration(milliseconds: 2500),\n      (_) {\n        if (!mounted || !_restaurantCarouselController.hasClients) {\n          return;\n        }\n\n        final nextPage = (_restaurantCarouselPage + 1) % activeImages;\n\n        _restaurantCarouselController.animateToPage(\n          nextPage,\n          duration: const Duration(milliseconds: 520),\n          curve: Curves.easeInOutCubic,\n        );\n      },\n    );\n  }\n\n  void _restartRestaurantCarouselAutoPlay(int activeImages) {\n    _restaurantCarouselTimer?.cancel();\n    _restaurantCarouselActiveImages = 0;\n    _configureRestaurantCarouselAutoPlay(activeImages);\n  }\n\n";
+const oldCarouselDispose="    _restaurantCarouselTimer?.cancel();\n    _restaurantCarouselController.dispose();\n";
+const continuousBannerImport="import '../../widgets/restaurant/continuous_banner_pager.dart';";
 const plans=[];
 for(const [path,accepted] of files){
  const file=resolve(root,path);let target=git('show',source+':'+path);
@@ -186,6 +192,17 @@ for(const [path,accepted] of files){
     const headerImport="import '../../widgets/restaurant/restaurant_header.dart';";
     if(local.split(headerImport).length!==2)throw Error('Importacao do carrinho precisa ser revisada. Nada foi aplicado.');
     local=local.replace(headerImport,headerImport+'\n'+suggestionImport);
+   }
+   if(target.includes(continuousBannerImport)){
+    if(local.includes('  final PageController _restaurantCarouselController')){
+     if(local.split(oldCarouselFields).length!==2||local.split(oldCarouselDispose).length!==2||local.split(oldCarouselMethods).length!==2)throw Error('Controle local dos banners precisa ser revisado. Nada foi aplicado.');
+     local=local.replace(oldCarouselFields,()=>newCarouselFields).replace(oldCarouselDispose,'').replace(oldCarouselMethods,'');
+    }
+    if(!local.includes(continuousBannerImport)){
+     const headerImport="import '../../widgets/restaurant/restaurant_header.dart';";
+     if(local.split(headerImport).length!==2)throw Error('Importacao dos banners precisa ser revisada. Nada foi aplicado.');
+     local=local.replace(headerImport,headerImport+'\n'+continuousBannerImport);
+    }
    }
    if(target.includes(restaurantSummaryImport)){
     for(const section of restaurantSections){
