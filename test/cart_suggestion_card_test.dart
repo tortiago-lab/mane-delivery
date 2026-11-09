@@ -48,11 +48,19 @@ void main() {
             ),
           );
           expect(tester.takeException(), isNull);
-          expect(find.text('Sugestão para acompanhar'), findsOneWidget);
+          expect(find.text('Sugestão para seu pedido'), findsOneWidget);
           expect(find.text('Mané Inteligente'), findsNothing);
+          expect(
+            find.text('Opcional: este item ainda não está no carrinho.'),
+            findsOneWidget,
+          );
           expect(find.text('R\$ 15,00'), findsOneWidget);
           expect(added, 0);
-          await tester.tap(find.text('Adicionar'));
+          await tester.tap(find.text('Sugestão para seu pedido'));
+          await tester.tap(find.text('R\$ 15,00'));
+          expect(added, 0);
+          expect(dismissed, 0);
+          await tester.tap(find.text('Adicionar ao carrinho'));
           expect(added, 1);
           await tester.tap(find.byTooltip('Dispensar sugestão'));
           expect(dismissed, 1);

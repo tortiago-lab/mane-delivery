@@ -16,24 +16,38 @@ class CartSuggestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+    padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(color: const Color(0xFFE6E8EB)),
+      color: const Color(0xFFFFF8E1),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE4B534), width: 1.5),
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE9A6),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.lightbulb_outline_rounded,
+                color: Color(0xFF8A6100),
+                size: 23,
+              ),
+            ),
+            const SizedBox(width: 10),
             const Expanded(
               child: Text(
-                'Sugestão para acompanhar',
+                'Sugestão para seu pedido',
                 style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF666B72),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF634700),
                 ),
               ),
             ),
@@ -48,26 +62,44 @@ class CartSuggestionCard extends StatelessWidget {
             ),
           ],
         ),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Opcional: este item ainda não está no carrinho.',
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.4,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF6B571E),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         LayoutBuilder(
           builder: (context, constraints) {
             final stacked =
                 constraints.maxWidth < 340 ||
                 MediaQuery.textScalerOf(context).scale(1) > 1.3;
-            final add = OutlinedButton.icon(
+            final add = FilledButton.icon(
               onPressed: onAdd,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF202124),
-                side: const BorderSide(color: Color(0xFFD9DDE1)),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFFFC400),
+                foregroundColor: const Color(0xFF29220B),
+                elevation: 0,
                 minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text(
-                'Adicionar',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                'Adicionar ao carrinho',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
             );
             final details = Row(
@@ -120,7 +152,7 @@ class CartSuggestionCard extends StatelessWidget {
                 details,
                 if (stacked) ...[
                   const SizedBox(height: 10),
-                  Align(alignment: Alignment.centerRight, child: add),
+                  SizedBox(width: double.infinity, child: add),
                 ],
               ],
             );

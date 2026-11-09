@@ -16,7 +16,7 @@ const files=[
   ["lib/services/product_image_url.dart", ["8da2ecba9d811511d725ae16974b7afc8c189a1de761872610eec27ca632a0bc"]],
   ["lib/widgets/restaurant/continuous_banner_pager.dart", ["b074b79ee964b1dfd765f6b29fa3e6382e21bb22c75e6ee2f548ffbf805acce2", ]],
   ["lib/widgets/restaurant/restaurant_summary.dart", []],
-  ["lib/widgets/cart/cart_suggestion_card.dart", []],
+  ["lib/widgets/cart/cart_suggestion_card.dart", ["ec31bcd709fdf841722161c0af40016b31b7a794a45272e4d10ca3c3491025a7"]],
   ["lib/widgets/checkout/checkout_footer_layout.dart", ["bfc728d29fac8667846f7928fc5cb9b6e5115ba25634c41219d44492efe7b6e8"]],
   ["lib/services/checkout_google_sign_in.dart", ["4d4128eaf5b6fe13de5deb46e71f134dc188dda1b63801748878d5b1e59cb33d", ]],
   ["lib/screens/auth/checkout_identity_screen.dart", ["9f6d884753f6c7e186b5e9c4345225fa9345d43013fb088ecd50dea977202ca2", "92ce05d0ef354684a32ce2741c1da022d21c8c80246352d1016f8a25d4f62ce0"]],
@@ -297,7 +297,7 @@ for(const [path,accepted] of files){
    target=local;
   }else throw Error('Arquivo local precisa ser preservado: '+path+'. Nada foi aplicado.');
  }
- if(!previous&&accepted.length&&path!=='lib/widgets/restaurant/continuous_banner_pager.dart'&&!path.startsWith('web/mercadopago')&&!path.includes('mercadopago'))throw Error('Arquivo ausente: '+path+'. Nada foi aplicado.');
+ if(!previous&&accepted.length&&!['lib/widgets/restaurant/continuous_banner_pager.dart','lib/widgets/cart/cart_suggestion_card.dart'].includes(path)&&!path.startsWith('web/mercadopago')&&!path.includes('mercadopago'))throw Error('Arquivo ausente: '+path+'. Nada foi aplicado.');
  const crlf=previous?.includes(Buffer.from('\r\n'));
  plans.push({file,previous,data:Buffer.from(crlf?normalize(target).replaceAll('\n','\r\n'):normalize(target))});
 }
