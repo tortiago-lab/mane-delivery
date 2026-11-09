@@ -93,7 +93,7 @@ async function initialize(){
   const payer={...(config.payer?.email?{email:config.payer.email}:{}),...(name.length?{firstName:name[0],lastName:name.slice(1).join(' ')}:{})};
   await mp.bricks().create('payment','paymentBrick_container',{
    initialization:{amount:config.amount,...(Object.keys(payer).length?{payer}:{})},
-   customization:{visual:{style:{customVariables:{baseColor:'#202124'}}},paymentMethods:{creditCard:'all',debitCard:'all',...(session.initialPaymentMethod==='card'?{}:{bankTransfer:'all'}),maxInstallments:12}},
+   customization:{visual:{style:{customVariables:{baseColor:'#202124'}}},paymentMethods:{creditCard:'all',...(session.initialPaymentMethod==='card'?{}:{bankTransfer:'all'}),maxInstallments:12}},
    callbacks:{onReady:()=>{byId('message').hidden=true;},
     onError:()=>{byId('message').hidden=false;byId('message').textContent='Confira os dados ou reabra este pagamento.';},
     onSubmit:async({formData})=>{
