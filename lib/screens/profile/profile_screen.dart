@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/customer_profile_validation.dart';
 
 // Identidade visual oficial do Mané Delivery.
 const Color _surfaceColor = Colors.white;
@@ -134,6 +135,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final phoneDigits = _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
       final profileComplete =
+          validateCustomerEmail(data?['email']?.toString()) == null &&
           _nameController.text.trim().isNotEmpty &&
           (phoneDigits.length == 10 || phoneDigits.length == 11) &&
           _streetController.text.trim().isNotEmpty &&
@@ -586,23 +588,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 13),
               _buildTextField(
                 controller: _emailController,
-                label: 'E-mail (opcional)',
+                label: 'E-mail',
                 icon: Icons.alternate_email_rounded,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
                 inputFormatters: [LengthLimitingTextInputFormatter(254)],
-                validator: (value) {
-                  final email = value?.trim() ?? '';
-                  if (email.isEmpty) return null;
-                  return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)
-                      ? null
-                      : 'Informe um e-mail válido.';
-                },
+                validator: validateCustomerEmail,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Facilita os próximos pagamentos online.',
+                'Usaremos este e-mail para preencher seus pagamentos online.',
                 style: TextStyle(color: _mutedColor, fontSize: 12),
               ),
             ],

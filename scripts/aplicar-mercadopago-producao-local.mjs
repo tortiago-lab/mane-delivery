@@ -9,7 +9,8 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
-  ["lib/screens/profile/profile_screen.dart", ["db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
+  ["lib/services/customer_profile_validation.dart", []],
+  ["lib/screens/profile/profile_screen.dart", ["33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
   [
     "firestore.rules",
     [
@@ -20,6 +21,7 @@ const files=[
   [
     "lib/screens/checkout/checkout_screen.dart",
     [
+      "fd45eebab4e9708458767f201587ebf4417e961f6578715c3525b4b2f149cdf6",
       "2d9dbfbeff395a4be295f9a2477bac27f59564e340714354c5ccef37dc8070dd",
       "acef72a8d29c33e891fcb33310f3c97221f47f70a0a892bd63c1f5d235a162d1",
       "71f08cc9a03f9b5f1c0e0767192987dab41832fec042f74f0f72ab10c433e3ca",

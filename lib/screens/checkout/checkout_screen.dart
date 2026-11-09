@@ -1,3 +1,4 @@
+import '../../services/customer_profile_validation.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -821,6 +822,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final phoneDigits = loadedPhone.replaceAll(RegExp(r'\D'), '');
 
       final profileComplete =
+          validateCustomerEmail(data['email']?.toString()) == null &&
           loadedName.isNotEmpty &&
           (phoneDigits.length == 10 || phoneDigits.length == 11) &&
           loadedAddress.isValid;
@@ -2477,7 +2479,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       title: _profileComplete && name.isNotEmpty ? name : 'Informe seus dados',
       subtitle: _profileComplete
           ? '${_formatPhone(phone)} • Toque para revisar'
-          : 'Nome e WhatsApp para identificar e enviar o pedido',
+          : 'Nome, WhatsApp e e-mail para concluir seu pedido',
       completed: _profileComplete,
       onTap: _openCustomerProfile,
     );
