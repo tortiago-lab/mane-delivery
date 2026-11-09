@@ -23,6 +23,8 @@ function armPolling(data){
 function render(data){
  if(data.status==='not_started')return;
  byId('message').hidden=true;
+ byId('pixEmailForm').hidden=true;
+ byId('pix').hidden=true;
  byId('paymentTitle').textContent='Pagamento do pedido';
  document.querySelector('.intro').textContent='Confira o resultado do pagamento abaixo.';
  byId('result').hidden=false;byId('paymentBrick_container').hidden=true;
@@ -47,6 +49,21 @@ function render(data){
 }
 async function poll(){if(!session||checking)return;checking=true;try{render(await api('status?orderId='+encodeURIComponent(session.orderId)));}catch(e){showError(e);}finally{checking=false;}}
 async function loadScript(src){await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=src;script.onload=resolve;script.onerror=reject;document.head.append(script);});}
+async function generatePix(email){
+ if(checking)return;
+ checking=true;byId('generatePix').disabled=true;
+ byId('message').hidden=false;byId('message').textContent='Gerando seu Pix…';
+ try{
+  const result=await api('payments',{orderId:session.orderId,formData:{payment_method_id:'pix',payer:{email}}});
+  render(result);armPolling(result);
+ }catch(e){
+  showError(e);
+  // Reconcile this same order after an uncertain response. Never generate
+  // a second charge automatically or fall back to a manual restaurant key.
+  byId('result').hidden=false;
+  armPolling({status:'processing'});
+ }finally{checking=false;byId('generatePix').disabled=false;}
+}
 async function initialize(){
  try{
   const config=await api('config?orderId='+encodeURIComponent(session.orderId));
@@ -59,16 +76,24 @@ async function initialize(){
   byId('cancel').hidden=false;
   const previous=await api('status?orderId='+encodeURIComponent(session.orderId));
   if(previous.status!=='not_started'){render(previous);armPolling(previous);return;}
-  await loadScript('https://sdk.mercadopago.com/js/v2');
   if(isLive()){
    const security=document.createElement('script');security.src='https://www.mercadopago.com/v2/security.js';security.setAttribute('view','checkout');document.head.append(security);
   }
+  if(session.initialPaymentMethod==='pix'){
+   byId('paymentTitle').textContent='Pague com Pix';
+   document.querySelector('.intro').textContent='Copie o código ou escaneie o QR Code no app do seu banco.';
+   byId('paymentBrick_container').hidden=true;
+   const email=typeof config.payer?.email==='string'?config.payer.email.trim():'';
+   if(email){await generatePix(email);return;}
+   byId('message').hidden=true;byId('pixEmailForm').hidden=false;return;
+  }
+  await loadScript('https://sdk.mercadopago.com/js/v2');
   const mp=new window.MercadoPago(config.publicKey,{locale:'pt-BR'});
   const name=typeof config.payer?.name==='string'?config.payer.name.trim().split(/\s+/):[];
   const payer={...(config.payer?.email?{email:config.payer.email}:{}),...(name.length?{firstName:name[0],lastName:name.slice(1).join(' ')}:{})};
   await mp.bricks().create('payment','paymentBrick_container',{
    initialization:{amount:config.amount,...(Object.keys(payer).length?{payer}:{})},
-   customization:{visual:{style:{customVariables:{baseColor:'#202124'}}},paymentMethods:{creditCard:'all',debitCard:'all',bankTransfer:'all',maxInstallments:12}},
+   customization:{visual:{style:{customVariables:{baseColor:'#202124'}}},paymentMethods:{creditCard:'all',debitCard:'all',...(session.initialPaymentMethod==='card'?{}:{bankTransfer:'all'}),maxInstallments:12}},
    callbacks:{onReady:()=>{byId('message').hidden=true;},
     onError:()=>{byId('message').hidden=false;byId('message').textContent='Confira os dados ou reabra este pagamento.';},
     onSubmit:async({formData})=>{
@@ -85,10 +110,16 @@ window.addEventListener('message',event=>{
  let data;try{data=typeof event.data==='string'?JSON.parse(event.data):null;}catch{return;}
  if(data?.type!=='mane:mercadopago:init'||typeof data.token!=='string'||!data.token||!(/^[A-Za-z0-9_-]{1,128}$/.test(data.orderId??'')))return;
  data.mode??='test';if(!['test','production'].includes(data.mode))return;
+ data.initialPaymentMethod??='all';if(!['all','pix','card'].includes(data.initialPaymentMethod))return;
  try{const url=new URL(data.workerUrl);if(url.origin!==data.workerUrl||url.protocol!=='https:')return;}catch{return;}
  session=data;started=true;initialize();
 });
 byId('refresh').addEventListener('click',poll);
+byId('pixEmailForm').addEventListener('submit',event=>{
+ event.preventDefault();
+ const field=byId('pixEmail');if(!session||!field.reportValidity())return;
+ generatePix(field.value.trim());
+});
 byId('cancel').addEventListener('click',async()=>{
  if(!session||checking||!window.confirm('Cancelar este pagamento e o pedido?'))return;
  checking=true;

@@ -10,10 +10,12 @@ class MercadoPagoForm extends StatefulWidget {
     required this.orderId,
     required this.workerUrl,
     this.mode = 'test',
+    this.initialPaymentMethod = 'all',
   });
   final String orderId;
   final String workerUrl;
   final String mode;
+  final String initialPaymentMethod;
   @override
   State<MercadoPagoForm> createState() => _MercadoPagoFormState();
 }
@@ -57,6 +59,7 @@ class _MercadoPagoFormState extends State<MercadoPagoForm> {
           'workerUrl': widget.workerUrl,
           'token': token,
           'mode': widget.mode,
+          'initialPaymentMethod': widget.initialPaymentMethod,
         }).toJS,
         web.window.location.origin.toJS,
       );

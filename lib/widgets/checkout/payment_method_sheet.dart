@@ -79,10 +79,17 @@ class PaymentMethodSheet extends StatelessWidget {
                   if (mercadoPagoAvailable) ...[
                     _buildOption(
                       context: context,
-                      icon: Icons.payment_rounded,
-                      title: 'Pix ou cartão',
+                      icon: Icons.pix_rounded,
+                      title: 'Pix',
+                      value: 'Mercado Pago Pix',
+                      subtitle: 'Copie o código ou escaneie o QR Code',
+                    ),
+                    const SizedBox(height: 9),
+                    _buildOption(
+                      context: context,
+                      icon: Icons.credit_card_rounded,
+                      title: 'Cartão online',
                       value: 'Mercado Pago',
-                      subtitle: 'Confirmação automática',
                     ),
                   ] else ...[
                     _buildOption(

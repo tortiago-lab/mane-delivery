@@ -18,9 +18,11 @@ class MercadoPagoPaymentScreen extends StatelessWidget {
     super.key,
     required this.orderId,
     this.testMode = false,
+    this.initialPaymentMethod = 'all',
   });
   final String orderId;
   final bool testMode;
+  final String initialPaymentMethod;
   Future<void> _track(BuildContext context) async {
     try {
       final doc = await FirebaseFirestore.instance
@@ -65,6 +67,7 @@ class MercadoPagoPaymentScreen extends StatelessWidget {
       orderId: orderId,
       workerUrl: MercadoPagoCheckoutService.workerUrl,
       mode: testMode ? 'test' : 'production',
+      initialPaymentMethod: initialPaymentMethod,
     ),
     bottomNavigationBar: testMode
         ? null

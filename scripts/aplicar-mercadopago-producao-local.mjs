@@ -19,6 +19,7 @@ const files=[
   [
     "lib/screens/checkout/checkout_screen.dart",
     [
+      "2d9dbfbeff395a4be295f9a2477bac27f59564e340714354c5ccef37dc8070dd",
       "acef72a8d29c33e891fcb33310f3c97221f47f70a0a892bd63c1f5d235a162d1",
       "71f08cc9a03f9b5f1c0e0767192987dab41832fec042f74f0f72ab10c433e3ca",
       "5136efc48bed1f85f3c318d89a5ce5b468177564ab9c1f33098d2540425c7a78"
@@ -27,6 +28,7 @@ const files=[
   [
     "lib/screens/checkout/mercadopago_test_screen.dart",
     [
+      "56da5a9740b0ce94e6922e6b452d4e7ef925700f570d7605f7d6b42b8b3c07b4",
       "9f5d86ea70fc99e3edcdcd9843b7ac94a7814ac1382b648fdec659bdd4e5311f"
     ]
   ],
@@ -67,6 +69,7 @@ const files=[
   [
     "lib/widgets/checkout/payment_method_sheet.dart",
     [
+      "6b34947861a712693b1397b7287065d010d73532fc4c1a787771aa2c2009c3c7",
       "f56a4f5a13664d4d8afab4e94394617636b0437bb2b4a21b4bde29e9e0d3d8f9",
       "bc9f8d145170967205eac5dbd41a687a409b6168c99ee95921b25ce8d21fbf4d",
       "0ec01a694d2e660844f7f285b6e0c977b2fcf583ab6c80e4de4548b9c973b9e6"
@@ -81,12 +84,14 @@ const files=[
   [
     "lib/widgets/checkout/mercadopago_form_stub.dart",
     [
+      "bf9ac1062484c4a72bcdd1de285895d382169d19048e3111397b11e72f783e3d",
       "1e79438eed6b151c479055354fff2298847a2752346626efd7d2e04079901539"
     ]
   ],
   [
     "lib/widgets/checkout/mercadopago_form_web.dart",
     [
+      "28707b11fdb5cb53fff07d3ea2dd05d1db1c9fe7c4cb352abc35ad01fe8bb553",
       "325174146d26d21d25889c6289644f7d0a434bbfb58d72510241386212e382ad",
       "065acf1fdb965194dc99b7f127355e10658c6a5d0952211ea4659a53e7ea436c"
     ]
@@ -115,6 +120,7 @@ const files=[
   [
     "web/mercadopago-checkout.html",
     [
+      "b91fc16b87e8ded2ef270ae2a6525951192e0a28847acf9140a8cbdaa5e08328",
       "9cf425a566000372c3e15ab2c703b103481d60db0d385c3ed16480774dec9f7d",
       "177742803e0e24f3b4270c86a3ba3d11362ef72f5831553f0ba173d3ccb8766e"
     ]
@@ -122,6 +128,7 @@ const files=[
   [
     "web/mercadopago-checkout.js",
     [
+      "a8666e94d1738a96812a8d6e3a012730f0dd0535590798a31a72baa5bdacf1f6",
       "048634f5c557c82bcd9e865b9842d418ebd226bafcc882c76214d019762b5f2d",
       "eff22643cca48a686abed312bc196cf907fc5d1f97d8f575c106c928c5ec6424"
     ]

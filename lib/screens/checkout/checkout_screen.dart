@@ -479,7 +479,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     buffer.writeln();
     buffer.writeln('*PAGAMENTO*');
     buffer.writeln(
-      (_paymentMethod ?? order.paymentMethod) == 'Mercado Pago'
+      (_paymentMethod ?? order.paymentMethod).startsWith('Mercado Pago')
           ? 'Pagamento online'
           : _paymentMethod ?? order.paymentMethod,
     );
@@ -909,6 +909,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return false;
   }
 
+  bool get _isOnlinePayment =>
+      _paymentMethod == 'Mercado Pago' || _paymentMethod == 'Mercado Pago Pix';
+
   String get _primaryCheckoutActionLabel {
     if (_pendingMercadoPagoOrder != null) return 'Retomar pagamento';
     if (_pendingDeliveryOrder != null) return 'Verificar envio do pedido';
@@ -934,7 +937,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return 'Escolher pagamento';
     }
 
-    if (_paymentMethod == 'Mercado Pago') return 'Pagar com Pix ou cartão';
+    if (_paymentMethod == 'Mercado Pago Pix') return 'Gerar Pix';
+    if (_paymentMethod == 'Mercado Pago') return 'Pagar com cartão';
     if (_paymentMethod == 'Mercado Pago (teste)') {
       return 'Simular pagamento';
     }
@@ -1147,7 +1151,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     // No Pix, um único toque na opção já inicia o fluxo completo.
     // Não fazemos uma chamada recursiva para _confirmOrder, evitando que o
     // usuário precise selecionar Pix novamente.
-    if (selectedMethod == 'Mercado Pago' && mounted) {
+    if (_isOnlinePayment && mounted) {
       await _startMercadoPagoProduction();
       return;
     }
@@ -1471,7 +1475,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       final track = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (_) => MercadoPagoPaymentScreen(orderId: identity.orderId),
+          builder: (_) => MercadoPagoPaymentScreen(
+            orderId: identity.orderId,
+            initialPaymentMethod: _paymentMethod == 'Mercado Pago Pix'
+                ? 'pix'
+                : 'card',
+          ),
         ),
       );
       if (!mounted) return;
@@ -1738,7 +1747,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         return;
       }
 
-      if (_paymentMethod == 'Mercado Pago') {
+      if (_isOnlinePayment) {
         await _startMercadoPagoProduction();
         return;
       }
@@ -2018,6 +2027,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   IconData get _paymentIcon {
     switch (_paymentMethod) {
       case 'Pix':
+      case 'Mercado Pago Pix':
         return Icons.pix_rounded;
 
       case 'Mercado Pago':
@@ -2131,8 +2141,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 11),
                 _buildActionCard(
                   icon: _paymentIcon,
-                  title: _paymentMethod == 'Mercado Pago'
-                      ? 'Pix ou cartão'
+                  title: _paymentMethod == 'Mercado Pago Pix'
+                      ? 'Pix online'
+                      : _paymentMethod == 'Mercado Pago'
+                      ? 'Cartão online'
                       : _paymentMethod == 'Cartão de crédito'
                       ? 'Cartão na entrega'
                       : _paymentMethod == 'Dinheiro'

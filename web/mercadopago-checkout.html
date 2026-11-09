@@ -20,6 +20,7 @@ h1{margin:12px 0 8px;font-size:24px;line-height:1.2;letter-spacing:-.025em}
 button{padding:13px 18px;border:0;border-radius:12px;background:#202124;color:white;cursor:pointer;font:600 14px system-ui;min-height:46px}button:focus-visible,textarea:focus-visible{outline:3px solid #c9a32b;outline-offset:3px}
 #pix img{display:block;width:220px;max-width:100%;margin:16px auto}textarea{width:100%;min-height:90px;margin:12px 0;padding:12px;border:1px solid #d7d9d9;border-radius:10px;font:14px monospace;resize:vertical}
 #result{padding:20px;background:#f5f6f4;border:1px solid #e6e8e3;border-radius:16px;margin-top:16px}#status{margin:0 0 12px;font-size:21px}#detail{font-size:14px;line-height:1.6}#copy,#refresh{width:100%;margin-top:8px}
+#pixEmailForm{padding:16px 4px}#pixEmail{display:block;width:100%;padding:14px;margin:12px 0;border:1px solid #d7d9d9;border-radius:10px;font:16px system-ui}#generatePix{width:100%}
 .cancel-area{margin:16px 0 0;text-align:center}#cancel{background:transparent;color:#9e3026;font-size:13px;font-weight:500}
 @media(max-width:480px){main{padding:12px 8px 24px}.payment-card{border-radius:18px}.heading{padding:20px 16px 16px}.payment-body{padding:4px 12px 16px}h1{font-size:22px}.summary{padding:14px}.summary strong{font-size:24px}}
 </style></head>
@@ -34,6 +35,12 @@ button{padding:13px 18px;border:0;border-radius:12px;background:#202124;color:wh
 <div class="payment-body">
 <div class="notice" id="notice" hidden></div>
 <p id="message" role="status">Conectando ao Mané…</p>
+<form id="pixEmailForm" hidden>
+<label for="pixEmail">E-mail para este pagamento</label>
+<p class="intro">Precisamos deste dado para emitir o Pix.</p>
+<input id="pixEmail" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="seu@email.com">
+<button id="generatePix" type="submit">Gerar Pix</button>
+</form>
 <div id="paymentBrick_container"></div>
 <section id="result" hidden><h2 id="status">Consultando pagamento</h2><div id="pix" hidden><img id="qr" alt="QR Code Pix"><label for="pixCode">Código Pix</label><textarea id="pixCode" readonly></textarea><button id="copy" type="button">Copiar código Pix</button></div><p id="detail"></p><button id="refresh" type="button">Consultar resultado</button></section>
 </div></article>

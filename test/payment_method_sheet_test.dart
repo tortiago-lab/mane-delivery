@@ -138,14 +138,14 @@ void main() {
         onResult: (value) => result = value,
       );
       expect(find.text('Mercado Pago (teste)'), findsNothing);
-      expect(find.text('Pix'), findsNothing);
+      expect(find.text('Pix'), findsOneWidget);
       expect(find.text('Mercado Pago'), findsNothing);
       expect(find.text('Pagar agora'), findsOneWidget);
       expect(find.text('Pagar na entrega'), findsOneWidget);
-      expect(find.text('Confirmação automática'), findsOneWidget);
-      await tester.tap(find.text('Pix ou cartão'));
+      expect(find.text('Copie o código ou escaneie o QR Code'), findsOneWidget);
+      await tester.tap(find.text('Pix'));
       await tester.pumpAndSettle();
-      expect(result, 'Mercado Pago');
+      expect(result, 'Mercado Pago Pix');
     },
   );
   testWidgets('cartão na entrega mantém o método esperado pelo pedido', (
@@ -162,5 +162,19 @@ void main() {
     await tester.tap(find.text('Cartão'));
     await tester.pumpAndSettle();
     expect(result, 'Cartão de crédito');
+  });
+  testWidgets('cartão online usa o provedor sem virar cartão na entrega', (
+    tester,
+  ) async {
+    String? result;
+    await openSheet(
+      tester,
+      visible: false,
+      mercadoPagoLive: true,
+      onResult: (value) => result = value,
+    );
+    await tester.tap(find.text('Cartão online'));
+    await tester.pumpAndSettle();
+    expect(result, 'Mercado Pago');
   });
 }
