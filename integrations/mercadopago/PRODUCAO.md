@@ -10,6 +10,9 @@ validação final do fluxo continuam necessários antes da liberação aos clien
 ## O que está preparado
 
 - Payment Brick dentro do Mané, Pix com QR/copia e cola e cartão tokenizado.
+- Disponibilidade de produção visível antes do login, com consulta apenas aos
+  campos públicos de aprovação da loja. Criar cobrança ou consultar um pedido
+  continua exigindo autenticação e validação de propriedade no servidor.
 - Preenchimento de nome/e-mail disponíveis no cadastro; validações de CPF,
   contato, antifraude ou emissor ainda podem ser exigidas pelo Mercado Pago.
 - Pedido criado como `Aguardando pagamento`, com conta, preços, adicionais,

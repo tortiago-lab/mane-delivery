@@ -19,22 +19,50 @@ class MercadoPagoCheckoutService {
   );
 
   static Future<String?> availableMode(String restaurantId) async {
-    if ((!testEnabled && !enabled) || !kIsWeb) return null;
+    if (!kIsWeb) return null;
+    return queryMode(
+      restaurantId,
+      productionEnabled: enabled,
+      testModeEnabled: testEnabled,
+    );
+  }
+
+  @visibleForTesting
+  static Future<String?> queryMode(
+    String restaurantId, {
+    required bool productionEnabled,
+    required bool testModeEnabled,
+    http.Client? client,
+    Future<String?> Function()? getIdToken,
+  }) async {
+    if (!productionEnabled && !testModeEnabled) return null;
     try {
-      final token = await FirebaseAuth.instance.currentUser?.getIdToken();
-      if (token == null) return null;
+      final headers = <String, String>{};
+      // Customers may choose their payment method before signing in.
+      // Only sandbox visibility needs a tester token; production availability
+      // contains public store configuration, never financial records.
+      if (!productionEnabled && testModeEnabled) {
+        final token =
+            await (getIdToken?.call() ??
+                FirebaseAuth.instance.currentUser?.getIdToken());
+        if (token == null || token.isEmpty) return null;
+        headers['Authorization'] = 'Bearer $token';
+      }
       final uri = Uri.parse(workerUrl)
           .resolve('/mercadopago/availability')
           .replace(queryParameters: {'restaurantId': restaurantId});
-      final response = await http
-          .get(uri, headers: {'Authorization': 'Bearer $token'})
-          .timeout(const Duration(seconds: 8));
+      final response =
+          await (client?.get(uri, headers: headers) ??
+                  http.get(uri, headers: headers))
+              .timeout(const Duration(seconds: 8));
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 &&
           data is Map &&
           data['available'] == true) {
-        if (data['mode'] == 'production' && enabled) return 'production';
-        if (data['mode'] == 'test' && testEnabled) return 'test';
+        if (data['mode'] == 'production' && productionEnabled) {
+          return 'production';
+        }
+        if (data['mode'] == 'test' && testModeEnabled) return 'test';
       }
       return null;
     } catch (_) {

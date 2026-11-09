@@ -52,7 +52,8 @@ const files=[
   [
     "lib/services/mercadopago_checkout_service.dart",
     [
-      "c8f7bd75560efd475b33de7f0c6ab146971f5494ebb53bd82bb80d840af3e98e"
+      "c8f7bd75560efd475b33de7f0c6ab146971f5494ebb53bd82bb80d840af3e98e",
+      "610d103cf312bf235693de38e0128aa7e61f13a1a168e190c613a553bd01c10c"
     ]
   ],
   [

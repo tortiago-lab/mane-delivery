@@ -25,7 +25,7 @@ async function mocked(options,run){
   if(url==='https://oauth2.googleapis.com/token')return json({access_token:'fixture-firebase'});
   if(url==='https://api.mercadopago.com/users/me')return json(options.seller??{id:42,country_id:'BR',tags:options.production?[]:['test_user']});
   if(url.endsWith('/documents/mercadopago_test_orders/order-mp')||url.endsWith('/documents/pedidos/order-mp'))return json(seen.order);
-  if(url.endsWith('/documents/restaurantes/pizza-floripa'))return json(doc('restaurantes','pizza-floripa',{active:true,deliveryFees:{Centro:5},...(options.production?{mercadoPagoEnabled:true,mercadoPagoCollectorId:'42'}:{}),...options.restaurant}));
+  if(url.includes('/documents/restaurantes/pizza-floripa'))return json(doc('restaurantes','pizza-floripa',{active:true,deliveryFees:{Centro:5},...(options.production?{mercadoPagoEnabled:true,mercadoPagoCollectorId:'42'}:{}),...options.restaurant}));
   if(url.endsWith('/documents/customer_profiles/buyer'))return json(doc('customer_profiles','buyer',{address:{neighborhood:'Centro'}}));
   if(url.endsWith('/documents:runQuery'))return json([{document:doc('produtos','sku',{restaurantId:'pizza-floripa',name:'Produto',price:20})}]);
   if(url.endsWith('/documents/mercadopago_test_payments/order-mp')||url.endsWith('/documents/mercadopago_payments/order-mp'))return seen.attempt?json(seen.attempt):json({},404);
@@ -206,4 +206,19 @@ test('connection check verifies production receiver without charges, writes or l
  for(const secret of [bindings.MERCADOPAGO_ACCESS_TOKEN,bindings.MERCADOPAGO_PUBLIC_KEY,bindings.MERCADOPAGO_WEBHOOK_SECRET])assert.equal(JSON.stringify(value).includes(secret),false);
  assert.equal(seen.charges.length,0);assert.equal(seen.commits.length,0);
  const count=seen.requests.length;await worker.fetch(req('connection'),bindings);assert.equal(seen.requests.length,count);
+}));
+
+test('guest sees production payment availability, but cannot create or inspect a charge',async()=>mocked({production:true},async seen=>{
+ const guest=path=>new Request('https://worker.example/mercadopago/'+path,{headers:{origin:'https://mane.example'}});
+ const r=await worker.fetch(guest('availability?restaurantId=pizza-floripa'),liveEnv);
+ assert.deepEqual(await r.json(),{available:true,mode:'production'});
+ assert.equal(seen.requests.some(url=>url==='https://oauth2.googleapis.com/token'),false);
+ const config=await worker.fetch(guest('config?orderId=order-mp'),liveEnv);assert.equal(config.status,401);
+ const paymentRequest=new Request('https://worker.example/mercadopago/payments',{method:'POST',headers:{origin:'https://mane.example','content-type':'application/json'},body:JSON.stringify({orderId:'order-mp',formData:form})});
+ assert.equal((await worker.fetch(paymentRequest,liveEnv)).status,401);
+ assert.equal(seen.charges.length,0);assert.equal(seen.commits.length,0);
+}));
+test('guest cannot reveal test checkout availability',async()=>mocked({},async()=>{
+ const r=await worker.fetch(new Request('https://worker.example/mercadopago/availability?restaurantId=pizza-floripa'),env);
+ assert.equal((await r.json()).available,false);
 }));

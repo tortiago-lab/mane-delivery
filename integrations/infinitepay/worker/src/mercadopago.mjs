@@ -221,16 +221,21 @@ export async function mercadoPagoRoute(request,env){
   if(request.method==='GET'&&url.pathname==='/mercadopago/connection')return await connection(env);
   if(url.pathname==='/mercadopago/availability'&&request.method==='GET'){
    try{
-    const config=settings(env);await buyer(request,env,config);
-    if(!config.publicKey)return json({available:false,mode:config.mode});
+    const config=settings(env);
+    // Production availability is public menu information, just like payment
+    // at delivery. Authentication remains mandatory for every financial route.
+    if(!config.live)await buyer(request,env,config);
+    if(!config.publicKey)return json({available:false,mode:config.mode,reason:'public_key_missing'});
     const restaurantId=url.searchParams.get('restaurantId');
-    if(restaurantId!==config.restaurantId)return json({available:false,mode:config.mode});
+    if(restaurantId!==config.restaurantId)return json({available:false,mode:config.mode,reason:'restaurant_not_enabled'});
     if(config.live){
-     const token=await accessToken(env),restaurant=decode(await readDoc(env,token,`restaurantes/${restaurantId}`));
-     if(!approvedRestaurant(restaurant,config))return json({available:false,mode:config.mode});
+     const url=`https://firestore.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/databases/(default)/documents/restaurantes/${encodeURIComponent(restaurantId)}?mask.fieldPaths=active&mask.fieldPaths=mercadoPagoEnabled&mask.fieldPaths=mercadoPagoCollectorId`;
+     const response=await fetch(url);
+     if(!response.ok)return json({available:false,mode:config.mode,reason:'restaurant_configuration_unavailable'});
+     if(!approvedRestaurant(decode(await response.json()),config))return json({available:false,mode:config.mode,reason:'restaurant_not_approved'});
     }
     return json({available:true,mode:config.mode});
-   }catch{return json({available:false,mode:env.MERCADOPAGO_MODE??'test'});}
+   }catch(error){return json({available:false,mode:env.MERCADOPAGO_MODE??'test',reason:error instanceof PaymentError?error.message:'availability_unavailable'});}
   }
   if(request.method==='POST'&&url.pathname.startsWith('/mercadopago/webhook')){
    const explicit=url.pathname.split('/')[3];
