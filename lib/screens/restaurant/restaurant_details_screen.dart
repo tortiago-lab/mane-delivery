@@ -14,6 +14,7 @@ import '../../services/mane_smart_recommendation_service.dart';
 import '../../services/product_image_url.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../checkout/checkout_screen.dart';
+import '../auth/checkout_identity_screen.dart';
 import '../product/product_details_screen.dart';
 
 // Dados recebidos ao abrir o restaurante pela rota compartilhável.
@@ -1014,6 +1015,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     }
 
     Navigator.pop(bottomSheetContext);
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null || user.isAnonymous) {
+      final identified = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(builder: (_) => const CheckoutIdentityScreen()),
+      );
+      if (!mounted || identified != true) return;
+    }
 
     final result = await Navigator.push<CheckoutResult>(
       context,

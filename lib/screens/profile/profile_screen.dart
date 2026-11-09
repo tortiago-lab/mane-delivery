@@ -117,10 +117,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ? Map<String, dynamic>.from(addressValue)
           : <String, dynamic>{};
 
-      _nameController.text = data?['name']?.toString() ?? '';
-
-      _emailController.text =
-          data?['email']?.toString() ?? _currentUser?.email ?? '';
+      final savedName = data?['name']?.toString().trim() ?? '';
+      final savedEmail = data?['email']?.toString().trim() ?? '';
+      _nameController.text = savedName.isNotEmpty
+          ? savedName
+          : _currentUser?.displayName ?? '';
+      _emailController.text = savedEmail.isNotEmpty
+          ? savedEmail
+          : _currentUser?.email ?? '';
 
       _phoneController.text = data?['phone']?.toString() ?? '';
 

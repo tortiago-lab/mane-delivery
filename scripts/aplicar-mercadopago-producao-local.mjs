@@ -9,8 +9,11 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
+  ["lib/services/checkout_google_sign_in.dart", []],
+  ["lib/screens/auth/checkout_identity_screen.dart", []],
+  ["lib/screens/restaurant/restaurant_details_screen.dart", ["83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
   ["lib/services/customer_profile_validation.dart", []],
-  ["lib/screens/profile/profile_screen.dart", ["33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
+  ["lib/screens/profile/profile_screen.dart", ["0eb0ee1eb307609bdebfc9b5b9d3667647fb9e8cffedc0a98ac720b38b024366", "33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
   [
     "firestore.rules",
     [
@@ -137,13 +140,25 @@ const files=[
     ]
   ]
 ];
+const identityAnchor="    Navigator.pop(bottomSheetContext);\n\n    final result = await Navigator.push<CheckoutResult>(";
+const identityGate="    Navigator.pop(bottomSheetContext);\n\n    final user = FirebaseAuth.instance.currentUser;\n    if (user == null || user.isAnonymous) {\n      final identified = await Navigator.push<bool>(\n        context,\n        MaterialPageRoute(builder: (_) => const CheckoutIdentityScreen()),\n      );\n      if (!mounted || identified != true) return;\n    }\n\n    final result = await Navigator.push<CheckoutResult>(";
+const identityImport="import '../auth/checkout_identity_screen.dart';";
 const plans=[];
 for(const [path,accepted] of files){
- const file=resolve(root,path),target=git('show',source+':'+path);
+ const file=resolve(root,path);let target=git('show',source+':'+path);
  if(existsSync(file)&&(process.platform==='win32'?realpathSync(file).toLowerCase()!==file.toLowerCase():realpathSync(file)!==file))throw Error('Link simbolico recusado: '+path);
  const previous=existsSync(file)?readFileSync(file):null;
  if(previous&&hash(previous.toString('utf8'))===hash(target))continue;
- if(previous&&!accepted.includes(hash(previous.toString('utf8'))))throw Error('Arquivo local precisa ser preservado: '+path+'. Nada foi aplicado.');
+ if(previous&&!accepted.includes(hash(previous.toString('utf8')))){
+  if(path==='lib/screens/restaurant/restaurant_details_screen.dart'&&target.includes(identityGate)){
+   const local=normalize(previous.toString('utf8'));
+   const checkoutImport="import '../checkout/checkout_screen.dart';";
+   if(local.includes(identityGate)&&local.includes(identityImport))continue;
+   if(local.includes('CheckoutIdentityScreen')||local.split(identityAnchor).length!==2||local.split(checkoutImport).length!==2)throw Error('Trecho do carrinho precisa ser revisado. Nada foi aplicado.');
+   // Insert only the reviewed identification gate, preserving custom menu code.
+   target=local.replace(checkoutImport,checkoutImport+'\n'+identityImport).replace(identityAnchor,identityGate);
+  }else throw Error('Arquivo local precisa ser preservado: '+path+'. Nada foi aplicado.');
+ }
  if(!previous&&accepted.length&&!path.startsWith('web/mercadopago')&&!path.includes('mercadopago'))throw Error('Arquivo ausente: '+path+'. Nada foi aplicado.');
  const crlf=previous?.includes(Buffer.from('\r\n'));
  plans.push({file,previous,data:Buffer.from(crlf?normalize(target).replaceAll('\n','\r\n'):normalize(target))});
