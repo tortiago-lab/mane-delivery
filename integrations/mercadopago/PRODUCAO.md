@@ -1,7 +1,8 @@
 # Mercado Pago — preparação para recebimentos reais
 
 O fluxo de produção está implementado para Mané Web e uma conta recebedora
-explicitamente vinculada a um restaurante. **A ativação permanece OFF.**
+explicitamente vinculada a um restaurante. **O perfil de produção está habilitado
+para Pizza Floripa, recebedor 246001518.**
 Nada nesta entrega conecta automaticamente uma conta ou comprova que o Mercado
 Pago aprovou Pix/cartão. O teste autenticado com as credenciais da aplicação e a
 validação final do fluxo continuam necessários antes da liberação aos clientes.
@@ -74,22 +75,28 @@ https://mane-delivery-pagamentos.mane-delivery-tiago.workers.dev/mercadopago/web
 O backend também envia essa URL na criação da cobrança. Para teste, o endpoint
 é `/mercadopago/webhook/test`, com segredo e credenciais de teste próprios.
 
-## Publicação preparada, ainda sem ativar
+## Perfil de produção ativado
 
 Perfil: `integrations/infinitepay/worker/wrangler.mercadopago-production.toml`.
-Ele usa `keep_vars=true`, preserva as configurações do Dashboard e mantém:
+Ele usa `keep_vars=true`, preserva as credenciais do Dashboard e mantém:
 
 ```
 MERCADOPAGO_MODE = "production"
-MERCADOPAGO_ENABLED = "false"
+MERCADOPAGO_ENABLED = "true"
+MERCADOPAGO_RESTAURANT_ID = "pizza-floripa"
+MERCADOPAGO_COLLECTOR_ID = "246001518"
 ```
 
-O comando `npm run deploy:mercadopago-production` e o alias
-`npm run deploy:pizza-floripa` **preparam** o serviço, mas
-não liga cobranças enquanto o perfil estiver OFF. Alterar somente essa flag
-para `true` é a etapa final de ativação, após credenciais, recebedor aprovado,
-publicações e validação do fluxo. Os perfis padrão e de produção continuam OFF;
-o perfil de teste habilita somente usuários de teste autorizados.
+Os comandos `npm run deploy:mercadopago-production` e o alias
+`npm run deploy:pizza-floripa` publicam esse perfil. O cliente, as regras e o
+painel foram publicados pelo responsável; o vínculo no Firestore e a credencial
+produtiva foram conferidos antes da ativação. Ainda é necessário validar uma
+compra real antes de declarar o fluxo integralmente comprovado.
+
+Para pausar novas cobranças, mudar somente `MERCADOPAGO_ENABLED` para `false`
+nesse perfil e publicar, preservando credenciais e identidade para consultas,
+webhooks e estornos de pagamentos anteriores. O perfil de teste continua isolado
+e nunca habilita InfinitePay.
 
 No cliente, o instalador revisado é `scripts/aplicar-mercadopago-producao-local.mjs`.
 Ele aplica apenas os arquivos do checkout, admite as versões anteriores
@@ -123,6 +130,6 @@ Não declarar recebimentos reais funcionando apenas pelo sucesso do build.
 
 A conta `246001518` foi conferida pela API `/users/me` com a credencial
 produtiva salva no Worker. O perfil de produção fixa esse recebedor à
-`pizza-floripa`; a aprovação no Firestore e a liberação global permanecem
-etapas separadas. O diagnóstico `/mercadopago/connection` não cria cobranças
+`pizza-floripa`; a aprovação no Firestore foi conferida e a liberação global foi
+autorizada após a publicação do cliente e do painel. O diagnóstico `/mercadopago/connection` não cria cobranças
 e não retorna tokens, nome, e-mail ou dados bancários.

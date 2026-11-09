@@ -1,6 +1,6 @@
 # Mercado Pago — Checkout Transparente
 
-O fluxo de produção também foi preparado e permanece OFF. Consulte
+O perfil de produção foi habilitado para Pizza Floripa, na conta verificada. Consulte
 [Preparação de produção](PRODUCAO.md) para configurações e limites.
 
 ## Ambiente de teste
