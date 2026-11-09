@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const updater = join(repo, 'scripts/aplicar-mercadopago-producao-local.mjs');
+const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8'});
+const base = git(repo, 'rev-parse', 'c5cffb2').trim();
+const target = git(repo, 'rev-parse', '455c14f').trim();
+const promo = 'lib/screens/home/promo_banner.dart';
+const header = 'lib/widgets/restaurant/restaurant_header.dart';
+const home = 'lib/screens/home/home_screen.dart';
+const image = 'lib/services/product_image_url.dart';
+
+function fixture(t, revision = base) {
+  const cwd = mkdtempSync(join(tmpdir(), 'mane-updater-test-'));
+  t.after(() => rmSync(cwd, {recursive: true, force: true}));
+  git(repo, 'clone', '--quiet', '--shared', '--no-checkout', repo, cwd);
+  git(cwd, 'checkout', '--quiet', revision);
+  writeFileSync(join(cwd, '.git/FETCH_HEAD'), `${target}\t\tbranch 'main' of local\n`);
+  return cwd;
+}
+const read = (cwd, path) => readFileSync(join(cwd, path), 'utf8');
+const edit = (cwd, path, fn) => writeFileSync(join(cwd, path), fn(read(cwd, path)));
+const apply = cwd => spawnSync(process.execPath, [updater], {cwd, encoding: 'utf8'});
+function succeeded(result) {
+  assert.equal(result.status, 0, result.stderr);
+}
+
+test('preserves custom banner layout and CRLF while applying image optimization', t => {
+  const cwd = fixture(t);
+  edit(cwd, promo, text => '\ufeff' + text.replaceAll('0xFF101113', '0xFF223344')
+    .replaceAll('\n', '\r\n') + '\r\n// Marketing banner customization.\r\n');
+  succeeded(apply(cwd));
+  const updated = read(cwd, promo);
+  assert.ok(updated.includes('0xFF223344'));
+  assert.ok(updated.includes('// Marketing banner customization.'));
+  assert.ok(updated.includes('stream: _bannersStream,'));
+  assert.ok(updated.includes('cacheWidth: pixels,'));
+  assert.ok(updated.includes('fit: BoxFit.contain,'));
+  assert.equal(updated.replaceAll('\r\n', '').includes('\n'), false);
+  const second = apply(cwd);
+  succeeded(second);
+  assert.match(second.stdout, /0 arquivo\(s\)/);
+  assert.equal(read(cwd, promo), updated);
+});
+
+test('preserves custom home, header and image helper changes together', t => {
+  const cwd = fixture(t);
+  for (const path of [home, header, image]) {
+    edit(cwd, path, text => text + `\n// Local customization in ${path}\n`);
+  }
+  succeeded(apply(cwd));
+  for (const path of [home, header, image]) {
+    assert.ok(read(cwd, path).includes(`// Local customization in ${path}`));
+  }
+  assert.ok(read(cwd, home).includes('stream: _restaurantsStream,'));
+  assert.ok(read(cwd, image).includes('int imageDecodeWidth('));
+  assert.equal(read(cwd, header).includes('BackdropFilter('), false);
+});
+
+test('conflicting banner change stops all writes, including earlier planned files', t => {
+  const cwd = fixture(t);
+  edit(cwd, promo, text => text.replace('FilterQuality.high', 'FilterQuality.low'));
+  const before = new Map([promo, header, home, image].map(path => [path, read(cwd, path)]));
+  const result = apply(cwd);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Alteracoes locais em conflito: lib\/screens\/home\/promo_banner.dart/);
+  assert.match(result.stderr, /nada foi aplicado/);
+  for (const [path, content] of before) assert.equal(read(cwd, path), content);
+});
+
+test('already optimized banners keep custom layout without duplicate fields', t => {
+  const cwd = fixture(t, target);
+  edit(cwd, promo, text => text + '\n// Custom after optimization.\n');
+  const before = read(cwd, promo);
+  const result = apply(cwd);
+  succeeded(result);
+  assert.match(result.stdout, /0 arquivo\(s\)/);
+  assert.equal(read(cwd, promo), before);
+});

@@ -1,8 +1,9 @@
 // Applies reviewed client files only; no backup, commit, build or deployment.
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {existsSync,readFileSync,writeFileSync,unlinkSync,mkdirSync,realpathSync} from 'node:fs';
-import {resolve,dirname} from 'node:path';
+import {existsSync,readFileSync,writeFileSync,unlinkSync,mkdirSync,realpathSync,mkdtempSync,rmSync} from 'node:fs';
+import {resolve,dirname,join} from 'node:path';
+import {tmpdir} from 'node:os';
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'});
 const root=git('rev-parse','--show-toplevel').trim();process.chdir(root);
 const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
@@ -174,6 +175,29 @@ const newCarouselFields="  final GlobalKey<ContinuousBannerPagerState> _restaura
 const oldCarouselMethods="  void _configureRestaurantCarouselAutoPlay(int activeImages) {\n    if (_restaurantCarouselActiveImages == activeImages &&\n        (_restaurantCarouselTimer?.isActive ?? false)) {\n      return;\n    }\n\n    _restaurantCarouselTimer?.cancel();\n    _restaurantCarouselActiveImages = activeImages;\n\n    if (activeImages < 2) {\n      return;\n    }\n\n    _restaurantCarouselTimer = Timer.periodic(\n      const Duration(milliseconds: 2500),\n      (_) {\n        if (!mounted || !_restaurantCarouselController.hasClients) {\n          return;\n        }\n\n        final nextPage = (_restaurantCarouselPage + 1) % activeImages;\n\n        _restaurantCarouselController.animateToPage(\n          nextPage,\n          duration: const Duration(milliseconds: 520),\n          curve: Curves.easeInOutCubic,\n        );\n      },\n    );\n  }\n\n  void _restartRestaurantCarouselAutoPlay(int activeImages) {\n    _restaurantCarouselTimer?.cancel();\n    _restaurantCarouselActiveImages = 0;\n    _configureRestaurantCarouselAutoPlay(activeImages);\n  }\n\n";
 const oldCarouselDispose="    _restaurantCarouselTimer?.cancel();\n    _restaurantCarouselController.dispose();\n";
 const continuousBannerImport="import '../../widgets/restaurant/continuous_banner_pager.dart';";
+// These files gained performance changes together. Merge only that reviewed
+// change against its original base, keeping unrelated local layout and behavior.
+const performanceBase='c5cffb2c56e3e03ce5767deb7a3916f0af146e4e';
+const performancePaths=new Set([
+ 'lib/screens/home/promo_banner.dart',
+ 'lib/screens/home/home_screen.dart',
+ 'lib/widgets/restaurant/restaurant_header.dart',
+ 'lib/services/product_image_url.dart',
+ 'lib/widgets/restaurant/continuous_banner_pager.dart',
+]);
+function mergePerformanceFile(path,previous,target){
+ const base=normalize(git('show',performanceBase+':'+path));
+ const directory=mkdtempSync(join(tmpdir(),'mane-client-merge-'));
+ try{
+  const ours=join(directory,'local.dart'),ancestor=join(directory,'base.dart'),theirs=join(directory,'updated.dart');
+  writeFileSync(ours,normalize(previous.toString('utf8')));
+  writeFileSync(ancestor,base);
+  writeFileSync(theirs,normalize(target));
+  const result=spawnSync('git',['merge-file','-p','--',ours,ancestor,theirs],{encoding:'utf8',maxBuffer:8*1024*1024});
+  if(result.error||result.status!==0)throw Error('Alteracoes locais em conflito: '+path+'. Envie esse arquivo para revisar; nada foi aplicado.');
+  return result.stdout;
+ }finally{rmSync(directory,{recursive:true,force:true});}
+}
 const plans=[];
 for(const [path,accepted] of files){
  const file=resolve(root,path);let target=git('show',source+':'+path);
@@ -181,7 +205,10 @@ for(const [path,accepted] of files){
  const previous=existsSync(file)?readFileSync(file):null;
  if(previous&&hash(previous.toString('utf8'))===hash(target))continue;
  if(previous&&!accepted.includes(hash(previous.toString('utf8')))){
-  if(path==='lib/screens/restaurant/restaurant_details_screen.dart'&&target.includes(identityGate)){
+  if(performancePaths.has(path)){
+   target=mergePerformanceFile(path,previous,target);
+   if(hash(previous.toString('utf8'))===hash(target))continue;
+  }else if(path==='lib/screens/restaurant/restaurant_details_screen.dart'&&target.includes(identityGate)){
    let local=normalize(previous.toString('utf8'));
    const checkoutImport="import '../checkout/checkout_screen.dart';";
    if(!local.includes(identityGate)||!local.includes(identityImport)){
