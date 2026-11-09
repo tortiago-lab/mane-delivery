@@ -91,12 +91,22 @@ async function initialize(){
   const mp=new window.MercadoPago(config.publicKey,{locale:'pt-BR'});
   const name=typeof config.payer?.name==='string'?config.payer.name.trim().split(/\s+/):[];
   const payer={...(config.payer?.email?{email:config.payer.email}:{}),...(name.length?{firstName:name[0],lastName:name.slice(1).join(' ')}:{})};
-  await mp.bricks().create('payment','paymentBrick_container',{
-   initialization:{amount:config.amount,...(Object.keys(payer).length?{payer}:{})},
-   customization:{visual:{style:{customVariables:{baseColor:'#202124'}}},paymentMethods:{creditCard:'all',...(session.initialPaymentMethod==='card'?{}:{bankTransfer:'all'}),minInstallments:1,maxInstallments:1}},
+  // Pix has its own direct flow above. Customer card checkout uses the
+  // official card-only Brick, avoiding the generic payment-method list and
+  // its promotional installment badge.
+  const cardOnly=isLive()||session.initialPaymentMethod==='card';
+  if(cardOnly){
+   byId('paymentTitle').textContent='Cartão de crédito à vista';
+   document.querySelector('.intro').textContent='Pagamento em uma única parcela.';
+  }
+  const initialPayer=cardOnly?(payer.email?{email:payer.email}:{}):payer;
+  await mp.bricks().create(cardOnly?'cardPayment':'payment','paymentBrick_container',{
+   initialization:{amount:config.amount,...(Object.keys(initialPayer).length?{payer:initialPayer}:{})},
+   customization:{visual:{hideFormTitle:cardOnly,style:{customVariables:{baseColor:'#202124'}},...(cardOnly?{texts:{formTitle:'Cartão de crédito à vista',installmentsSectionTitle:'Pagamento à vista',selectInstallments:'1x'}}:{})},paymentMethods:cardOnly?{minInstallments:1,maxInstallments:1,types:{included:['credit_card']}}:{creditCard:'all',bankTransfer:'all',minInstallments:1,maxInstallments:1}},
    callbacks:{onReady:()=>{byId('message').hidden=true;},
     onError:()=>{byId('message').hidden=false;byId('message').textContent='Confira os dados ou reabra este pagamento.';},
-    onSubmit:async({formData})=>{
+    onSubmit:async(submission)=>{
+     const formData=cardOnly?submission:submission.formData;
      byId('message').hidden=false;
      byId('message').textContent='Consultando o Mercado Pago…';
      try{const result=await api('payments',{orderId:session.orderId,formData});render(result);armPolling(result);}

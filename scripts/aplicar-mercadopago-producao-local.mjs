@@ -137,6 +137,7 @@ const files=[
   [
     "web/mercadopago-checkout.js",
     [
+      "3fa4c8f80e3281e767c104d786461c3cd968119a433bf0af0f0c065e7f2aa880",
       "455f9a8d2afcb9a7c996e9b5fc0bd2d8031910eafd3a80930663c4c9dc523760",
       "d347a8da336b58ed329f96270fa04a47f53b93ec03aed26d8183539afc75d96a",
       "a8666e94d1738a96812a8d6e3a012730f0dd0535590798a31a72baa5bdacf1f6",
