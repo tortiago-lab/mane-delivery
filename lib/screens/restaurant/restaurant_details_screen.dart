@@ -13,6 +13,7 @@ import '../../services/menu_visit_service.dart';
 import '../../services/mane_smart_recommendation_service.dart';
 import '../../services/product_image_url.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
+import '../../widgets/restaurant/restaurant_summary.dart';
 import '../../widgets/cart/cart_suggestion_card.dart';
 import '../checkout/checkout_screen.dart';
 import '../auth/checkout_identity_screen.dart';
@@ -1661,7 +1662,12 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     final activeImages = images
         .where((image) => image.trim().isNotEmpty)
         .length;
-    final pageCount = activeImages == 0 ? 2 : activeImages;
+    if (activeImages == 0) {
+      _restaurantCarouselTimer?.cancel();
+      _restaurantCarouselActiveImages = 0;
+      return const SizedBox.shrink();
+    }
+    final pageCount = activeImages;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
@@ -1702,32 +1708,13 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                     child: Row(
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'DESTAQUES',
-                                style: TextStyle(
-                                  color: accentColor,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.2,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                'Conheça $restaurantName',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: compact ? 18 : 21,
-                                  height: 1.05,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.35,
-                                ),
-                              ),
-                            ],
+                          child: const Text(
+                            'Fotos do restaurante',
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                         if (!compact) ...[
@@ -1877,18 +1864,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'CARDÁPIO DIGITAL',
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     Text(
-                      'Cardápio de $restaurantName',
+                      'Cardápio',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2051,221 +2028,21 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         : RegExp(r'^\d+(?:\s*[-–]\s*\d+)?$').hasMatch(rawTime)
         ? '$rawTime min'
         : rawTime;
-    final statusColor = isOpen
-        ? const Color(0xFF00875A)
-        : const Color(0xFFB42318);
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1120),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                restaurantName,
-                style: const TextStyle(
-                  color: textColor,
-                  fontSize: 26,
-                  height: 1.15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (category.trim().isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  category,
-                  style: const TextStyle(color: mutedColor, fontSize: 14),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.circle, color: statusColor, size: 8),
-                    const SizedBox(width: 7),
-                    Text(
-                      isOpen ? 'Aberto agora' : 'Fechado no momento',
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (widget.rating > 0) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      color: accentColor,
-                      size: 23,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      widget.rating.toStringAsFixed(1).replaceAll('.', ','),
-                      style: const TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: borderColor),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: _buildRestaurantMetric(
-                          Icons.schedule_rounded,
-                          timeLabel,
-                          'Entrega estimada',
-                        ),
-                      ),
-                      const VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        indent: 10,
-                        endIndent: 10,
-                        color: borderColor,
-                      ),
-                      Expanded(
-                        child: _buildRestaurantMetric(
-                          Icons.delivery_dining_rounded,
-                          deliveryFee > 0
-                              ? _formatPrice(deliveryFee)
-                              : 'Grátis',
-                          'Taxa de entrega',
-                        ),
-                      ),
-                      const VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        indent: 10,
-                        endIndent: 10,
-                        color: borderColor,
-                      ),
-                      Expanded(
-                        child: _buildRestaurantMetric(
-                          Icons.shopping_bag_outlined,
-                          minimumOrder > 0
-                              ? _formatPrice(minimumOrder)
-                              : 'Sem mínimo',
-                          'Pedido mínimo',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => _showRestaurantInformation(
-                      restaurantName: restaurantName,
-                      category: category,
-                      timeLabel: timeLabel,
-                      deliveryFee: deliveryFee,
-                      minimumOrder: minimumOrder,
-                      isOpen: isOpen,
-                      settings: settings,
-                    ),
-                    style: TextButton.styleFrom(
-                      foregroundColor: textColor,
-                      minimumSize: const Size(0, 48),
-                    ),
-                    icon: const Icon(Icons.info_outline_rounded, size: 21),
-                    label: const Text('Informações'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _shareRestaurant(restaurantName),
-                    style: TextButton.styleFrom(
-                      foregroundColor: textColor,
-                      minimumSize: const Size(0, 48),
-                    ),
-                    icon: const Icon(Icons.share_outlined, size: 21),
-                    label: const Text('Compartilhar'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+    return RestaurantSummary(
+      name: restaurantName,
+      category: category,
+      deliveryTime: timeLabel,
+      isOpen: isOpen,
+      onInformation: () => _showRestaurantInformation(
+        restaurantName: restaurantName,
+        category: category,
+        timeLabel: timeLabel,
+        deliveryFee: deliveryFee,
+        minimumOrder: minimumOrder,
+        isOpen: isOpen,
+        settings: settings,
       ),
-    );
-  }
-
-  Widget _buildRestaurantMetric(IconData icon, String value, String label) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFF7DA),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: const Color(0xFFC28B00), size: 18),
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: textColor,
-                    fontSize: 13,
-                    height: 1.2,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: mutedColor,
-                    fontSize: 10.5,
-                    height: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+      onShare: () => _shareRestaurant(restaurantName),
     );
   }
 
@@ -2318,7 +2095,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   _restaurantInformationLine('Entrega estimada', timeLabel),
                   _restaurantInformationLine(
                     'Taxa de entrega',
-                    deliveryFee > 0 ? _formatPrice(deliveryFee) : 'Grátis',
+                    'Calculada pelo endereço na finalização do pedido',
                   ),
                   _restaurantInformationLine(
                     'Pedido mínimo',

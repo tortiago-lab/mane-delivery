@@ -9,11 +9,12 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
+  ["lib/widgets/restaurant/restaurant_summary.dart", []],
   ["lib/widgets/cart/cart_suggestion_card.dart", []],
   ["lib/widgets/checkout/checkout_footer_layout.dart", ["bfc728d29fac8667846f7928fc5cb9b6e5115ba25634c41219d44492efe7b6e8"]],
   ["lib/services/checkout_google_sign_in.dart", ["4d4128eaf5b6fe13de5deb46e71f134dc188dda1b63801748878d5b1e59cb33d", ]],
   ["lib/screens/auth/checkout_identity_screen.dart", ["9f6d884753f6c7e186b5e9c4345225fa9345d43013fb088ecd50dea977202ca2", "92ce05d0ef354684a32ce2741c1da022d21c8c80246352d1016f8a25d4f62ce0"]],
-  ["lib/screens/restaurant/restaurant_details_screen.dart", ["7b8b39c747c2c8117323dfc0bf1662ff2484fe51e481e368cc15c3691b737a5b", "83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
+  ["lib/screens/restaurant/restaurant_details_screen.dart", ["693c78402e6ff491e8d92d38b2a968af6c34d866fc6ab2ae9985fd8df9d48cc5", "7b8b39c747c2c8117323dfc0bf1662ff2484fe51e481e368cc15c3691b737a5b", "83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
   ["lib/services/customer_profile_validation.dart", []],
   ["lib/screens/profile/profile_screen.dart", ["0eb0ee1eb307609bdebfc9b5b9d3667647fb9e8cffedc0a98ac720b38b024366", "33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
   [
@@ -155,6 +156,14 @@ const identityImport="import '../auth/checkout_identity_screen.dart';";
 const legacySuggestion="  Widget _buildManeSmartCartCard({\n    required Produto suggestion,\n    required VoidCallback onDismiss,\n    required VoidCallback onAdd,\n  }) {\n    return Container(\n      padding: const EdgeInsets.all(15),\n      decoration: BoxDecoration(\n        color: const Color(0xFFFFFAE6),\n        borderRadius: BorderRadius.circular(17),\n        border: Border.all(color: const Color(0xFFFFE7A1)),\n      ),\n      child: Column(\n        crossAxisAlignment: CrossAxisAlignment.start,\n        children: [\n          Row(\n            children: [\n              const Icon(\n                Icons.auto_awesome_rounded,\n                color: Color(0xFF9C7100),\n                size: 20,\n              ),\n              const SizedBox(width: 8),\n              const Expanded(\n                child: Text(\n                  'Man\u00e9 Inteligente',\n                  style: TextStyle(\n                    color: textColor,\n                    fontWeight: FontWeight.w900,\n                  ),\n                ),\n              ),\n              IconButton(\n                tooltip: 'Dispensar sugest\u00e3o',\n                onPressed: onDismiss,\n                icon: const Icon(Icons.close_rounded, size: 20),\n              ),\n            ],\n          ),\n          const SizedBox(height: 8),\n          Row(\n            children: [\n              if (suggestion.imagem.trim().isNotEmpty) ...[\n                ClipRRect(\n                  borderRadius: BorderRadius.circular(10),\n                  child: Image.network(\n                    suggestion.imagem,\n                    width: 68,\n                    height: 68,\n                    fit: BoxFit.cover,\n                    errorBuilder: (_, __, ___) => const SizedBox(\n                      width: 68,\n                      height: 68,\n                      child: Icon(Icons.fastfood_outlined),\n                    ),\n                  ),\n                ),\n                const SizedBox(width: 12),\n              ],\n              Expanded(\n                child: Column(\n                  crossAxisAlignment: CrossAxisAlignment.start,\n                  children: [\n                    Text(\n                      suggestion.nome,\n                      style: const TextStyle(\n                        color: textColor,\n                        fontWeight: FontWeight.w800,\n                      ),\n                    ),\n                    const SizedBox(height: 3),\n                    Text(\n                      _formatPrice(suggestion.preco),\n                      style: const TextStyle(\n                        color: primaryColor,\n                        fontWeight: FontWeight.w800,\n                      ),\n                    ),\n                  ],\n                ),\n              ),\n              const SizedBox(width: 8),\n              TextButton.icon(\n                onPressed: onAdd,\n                icon: const Icon(Icons.add_rounded, size: 18),\n                label: const Text('Adicionar'),\n              ),\n            ],\n          ),\n          const SizedBox(height: 5),\n          const Text(\n            'Opcional: o produto s\u00f3 entra no carrinho se voc\u00ea confirmar.',\n            style: TextStyle(color: mutedColor, fontSize: 11),\n          ),\n        ],\n      ),\n    );\n  }\n\n";
 const currentSuggestion="  Widget _buildManeSmartCartCard({\n    required Produto suggestion,\n    required VoidCallback onDismiss,\n    required VoidCallback onAdd,\n  }) => CartSuggestionCard(\n    product: suggestion,\n    onDismiss: onDismiss,\n    onAdd: onAdd,\n  );\n\n";
 const suggestionImport="import '../../widgets/cart/cart_suggestion_card.dart';";
+const restaurantSummaryImport="import '../../widgets/restaurant/restaurant_summary.dart';";
+const restaurantSections=[{"start": "  Widget _buildRestaurantSummary({", "end": "  Widget _restaurantInformationLine(", "accepted": ["e07941a110a8869cac09dfe3e496aae410b71a4e92566b98c714ae7c53b5dfe0"]}, {"start": "  Widget _buildRestaurantCarousel({", "end": "  Widget _buildSearchField()", "accepted": ["550bd0497f42dcbadcba8401284c31650d54cc17b3af07830bef1d69613cb7c2"]}];
+function reviewedSection(text,start,end){
+ if(text.split(start).length!==2||text.split(end).length!==2)throw Error('Secao do restaurante precisa ser revisada. Nada foi aplicado.');
+ const a=text.indexOf(start),b=text.indexOf(end,a);
+ if(b<0)throw Error('Fim da secao do restaurante nao encontrado. Nada foi aplicado.');
+ return text.slice(a,b);
+}
 const plans=[];
 for(const [path,accepted] of files){
  const file=resolve(root,path);let target=git('show',source+':'+path);
@@ -177,6 +186,20 @@ for(const [path,accepted] of files){
     const headerImport="import '../../widgets/restaurant/restaurant_header.dart';";
     if(local.split(headerImport).length!==2)throw Error('Importacao do carrinho precisa ser revisada. Nada foi aplicado.');
     local=local.replace(headerImport,headerImport+'\n'+suggestionImport);
+   }
+   if(target.includes(restaurantSummaryImport)){
+    for(const section of restaurantSections){
+     const current=reviewedSection(local,section.start,section.end);
+     const updated=reviewedSection(target,section.start,section.end);
+     if(current===updated)continue;
+     if(!section.accepted.includes(hash(current)))throw Error('Resumo local do restaurante precisa ser preservado/revisado. Nada foi aplicado.');
+     local=local.replace(current,()=>updated);
+    }
+    if(!local.includes(restaurantSummaryImport)){
+     const headerImport="import '../../widgets/restaurant/restaurant_header.dart';";
+     if(local.split(headerImport).length!==2)throw Error('Importacao do resumo precisa ser revisada. Nada foi aplicado.');
+     local=local.replace(headerImport,headerImport+'\n'+restaurantSummaryImport);
+    }
    }
    if(local===normalize(previous.toString('utf8')))continue;
    target=local;
