@@ -10,7 +10,7 @@ const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
   ["lib/services/checkout_google_sign_in.dart", []],
-  ["lib/screens/auth/checkout_identity_screen.dart", []],
+  ["lib/screens/auth/checkout_identity_screen.dart", ["92ce05d0ef354684a32ce2741c1da022d21c8c80246352d1016f8a25d4f62ce0"]],
   ["lib/screens/restaurant/restaurant_details_screen.dart", ["83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
   ["lib/services/customer_profile_validation.dart", []],
   ["lib/screens/profile/profile_screen.dart", ["0eb0ee1eb307609bdebfc9b5b9d3667647fb9e8cffedc0a98ac720b38b024366", "33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],

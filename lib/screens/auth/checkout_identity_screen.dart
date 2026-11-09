@@ -74,7 +74,7 @@ class _CheckoutIdentityScreenState extends State<CheckoutIdentityScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Vamos concluir seu pedido',
+                    'Complete seu cadastro',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -82,7 +82,7 @@ class _CheckoutIdentityScreenState extends State<CheckoutIdentityScreen> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Use sua conta Google para preencher nome e e-mail. Depois, confira o WhatsApp e o endereço de entrega.',
+                    'Use sua conta Google ou preencha seus dados para continuar a compra.',
                     textAlign: TextAlign.center,
                     style: TextStyle(height: 1.6, color: Color(0xFF62666B)),
                   ),
