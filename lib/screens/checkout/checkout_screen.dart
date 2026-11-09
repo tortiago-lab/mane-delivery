@@ -478,7 +478,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     buffer.writeln();
     buffer.writeln('*PAGAMENTO*');
-    buffer.writeln(_paymentMethod ?? order.paymentMethod);
+    buffer.writeln(
+      (_paymentMethod ?? order.paymentMethod) == 'Mercado Pago'
+          ? 'Pagamento online'
+          : _paymentMethod ?? order.paymentMethod,
+    );
     buffer.writeln();
     buffer.writeln('Subtotal: ${_formatPrice(widget.subtotal)}');
 
@@ -2016,6 +2020,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       case 'Pix':
         return Icons.pix_rounded;
 
+      case 'Mercado Pago':
       case 'Cartão de crédito':
         return Icons.credit_card_rounded;
 
@@ -2126,7 +2131,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const SizedBox(height: 11),
                 _buildActionCard(
                   icon: _paymentIcon,
-                  title: _paymentMethod ?? 'Escolher pagamento',
+                  title: _paymentMethod == 'Mercado Pago'
+                      ? 'Pix ou cartão'
+                      : _paymentMethod == 'Cartão de crédito'
+                      ? 'Cartão na entrega'
+                      : _paymentMethod == 'Dinheiro'
+                      ? 'Dinheiro na entrega'
+                      : _paymentMethod ?? 'Escolher pagamento',
                   subtitle: _hasPayment
                       ? 'Toque para alterar'
                       : 'Pix, cartão ou dinheiro',

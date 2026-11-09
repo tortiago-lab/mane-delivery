@@ -70,30 +70,39 @@ class PaymentMethodSheet extends StatelessWidget {
                   const Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Escolha como deseja pagar seu pedido.',
+                      'Como prefere pagar?',
                       style: TextStyle(color: _mutedColor, fontSize: 14),
                     ),
                   ),
                   const SizedBox(height: 17),
+                  _buildGroupTitle('Pagar agora'),
                   if (mercadoPagoAvailable) ...[
                     _buildOption(
                       context: context,
                       icon: Icons.payment_rounded,
-                      title: 'Mercado Pago',
-                      subtitle: 'Pix ou cartão · confirmação automática',
+                      title: 'Pix ou cartão',
+                      value: 'Mercado Pago',
+                      subtitle: 'Confirmação automática',
                     ),
-                    const SizedBox(height: 9),
+                  ] else ...[
+                    _buildOption(
+                      context: context,
+                      icon: Icons.pix_rounded,
+                      title: 'Pix',
+                      subtitle: 'Transferência para o restaurante',
+                    ),
                   ],
                   if (mercadoPagoTestAvailable) ...[
+                    const SizedBox(height: 9),
                     _buildOption(
                       context: context,
                       icon: Icons.science_outlined,
                       title: 'Mercado Pago (teste)',
-                      subtitle: 'Simular Pix ou cartão · sem pedido real',
+                      subtitle: 'Simulação · sem cobrança real',
                     ),
-                    const SizedBox(height: 9),
                   ],
                   if (infinitePayVisible) ...[
+                    const SizedBox(height: 9),
                     _buildOption(
                       context: context,
                       icon: Icons.credit_card_rounded,
@@ -101,27 +110,20 @@ class PaymentMethodSheet extends StatelessWidget {
                       subtitle: infinitePayMessage,
                       enabled: infinitePayEnabled,
                     ),
-                    const SizedBox(height: 9),
                   ],
-                  _buildOption(
-                    context: context,
-                    icon: Icons.pix_rounded,
-                    title: 'Pix',
-                    subtitle: 'Pagamento rápido via Pix',
-                  ),
-                  const SizedBox(height: 9),
+                  const SizedBox(height: 22),
+                  _buildGroupTitle('Pagar na entrega'),
                   _buildOption(
                     context: context,
                     icon: Icons.credit_card_rounded,
-                    title: 'Cartão de crédito',
-                    subtitle: 'Pagamento na entrega',
+                    title: 'Cartão',
+                    value: 'Cartão de crédito',
                   ),
                   const SizedBox(height: 9),
                   _buildOption(
                     context: context,
                     icon: Icons.payments_outlined,
                     title: 'Dinheiro',
-                    subtitle: 'Pagamento na entrega',
                   ),
                 ],
               ),
@@ -132,14 +134,31 @@ class PaymentMethodSheet extends StatelessWidget {
     );
   }
 
+  Widget _buildGroupTitle(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Text(
+        title,
+        style: const TextStyle(
+          color: _mutedColor,
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+
   Widget _buildOption({
     required BuildContext context,
     required IconData icon,
     required String title,
-    required String subtitle,
+    String? subtitle,
+    String? value,
     bool enabled = true,
   }) {
-    final selected = enabled && selectedMethod == title;
+    final method = value ?? title;
+    final selected = enabled && selectedMethod == method;
 
     return Material(
       color: selected ? const Color(0xFFFFF8DD) : _backgroundColor,
@@ -147,7 +166,7 @@ class PaymentMethodSheet extends StatelessWidget {
       child: InkWell(
         onTap: enabled
             ? () {
-                Navigator.pop(context, title);
+                Navigator.pop(context, method);
               }
             : null,
         borderRadius: BorderRadius.circular(18),
@@ -184,11 +203,16 @@ class PaymentMethodSheet extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(color: _mutedColor, fontSize: 13),
-                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: _mutedColor,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

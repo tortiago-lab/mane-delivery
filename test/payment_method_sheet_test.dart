@@ -128,7 +128,7 @@ void main() {
     },
   );
   testWidgets(
-    'produção mostra Mercado Pago somente quando autorizado e preserva Pix manual',
+    'produção agrupa pagamento online e oculta o Pix manual duplicado',
     (tester) async {
       String? result;
       await openSheet(
@@ -138,14 +138,29 @@ void main() {
         onResult: (value) => result = value,
       );
       expect(find.text('Mercado Pago (teste)'), findsNothing);
-      expect(find.text('Pix'), findsOneWidget);
-      expect(
-        find.text('Pix ou cartão · confirmação automática'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Mercado Pago'));
+      expect(find.text('Pix'), findsNothing);
+      expect(find.text('Mercado Pago'), findsNothing);
+      expect(find.text('Pagar agora'), findsOneWidget);
+      expect(find.text('Pagar na entrega'), findsOneWidget);
+      expect(find.text('Confirmação automática'), findsOneWidget);
+      await tester.tap(find.text('Pix ou cartão'));
       await tester.pumpAndSettle();
       expect(result, 'Mercado Pago');
     },
   );
+  testWidgets('cartão na entrega mantém o método esperado pelo pedido', (
+    tester,
+  ) async {
+    String? result;
+    await openSheet(
+      tester,
+      visible: false,
+      mercadoPagoLive: true,
+      onResult: (value) => result = value,
+    );
+    await tester.ensureVisible(find.text('Cartão'));
+    await tester.tap(find.text('Cartão'));
+    await tester.pumpAndSettle();
+    expect(result, 'Cartão de crédito');
+  });
 }

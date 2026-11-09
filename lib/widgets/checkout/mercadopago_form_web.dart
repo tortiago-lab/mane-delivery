@@ -89,7 +89,7 @@ class _MercadoPagoFormState extends State<MercadoPagoForm> {
         final frame = element as web.HTMLIFrameElement;
         _frame = frame;
         frame.title = widget.mode == 'production'
-            ? 'Pagamento Mercado Pago'
+            ? 'Pagamento seguro'
             : 'Pagamento de teste Mercado Pago';
         frame.style.border = '0';
         frame.style.width = '100%';

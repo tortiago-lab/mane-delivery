@@ -5,7 +5,7 @@ let session,started=false,checking=false,timer;
 const byId=id=>document.getElementById(id);
 const isLive=()=>session?.mode==='production';
 const messages={payment_data_rejected:'O Mercado Pago não aceitou os dados desta tentativa. Cancele o pedido para conferir os dados e tentar outra forma de pagamento.',receiver_not_verified:'A conta recebedora ainda precisa ser validada.',restaurant_not_approved:'Pagamento online indisponível neste restaurante.',checkout_disabled:'Novos pagamentos estão temporariamente desativados. Você pode consultar a tentativa anterior.',production_configuration_missing:'Pagamento online indisponível. Escolha outra forma de pagamento.',test_seller_required:'Use as credenciais de uma conta vendedora de teste.',test_checkout_disabled:'O teste ainda não foi habilitado.',test_configuration_missing:'Falta configurar as credenciais de teste.',tester_not_authorized:'Esta conta do Mané não está autorizada para testar.',attempt_in_progress:'Há um pagamento em verificação. Consulte o resultado antes de tentar novamente.',price_verification_failed:'O valor do pedido mudou. Cancele esta tentativa para conferir o carrinho.',payer_email_required:'Informe o e-mail do comprador.',unauthenticated:'Sua sessão expirou. Reabra o pagamento para consultar o mesmo pedido.',paid_order_requires_refund:'Este pedido já foi pago. Fale com o restaurante para solicitar o estorno.',payment_not_cancelable:'O pagamento está em análise ou já foi aprovado. Confira o resultado antes de cancelar.'};
-function showError(error){byId('message').textContent=messages[error.code]??'Não foi possível consultar o pagamento. Consulte o resultado antes de tentar novamente.';}
+function showError(error){byId('message').hidden=false;byId('message').textContent=messages[error.code]??'Não foi possível consultar o pagamento. Consulte o resultado antes de tentar novamente.';}
 async function api(path,body){
  const headers={Authorization:'Bearer '+session.token,...(body?{'Content-Type':'application/json'}:{})};
  const device=window.MP_DEVICE_SESSION_ID;
@@ -22,6 +22,9 @@ function armPolling(data){
 }
 function render(data){
  if(data.status==='not_started')return;
+ byId('message').hidden=true;
+ byId('paymentTitle').textContent='Pagamento do pedido';
+ document.querySelector('.intro').textContent='Confira o resultado do pagamento abaixo.';
  byId('result').hidden=false;byId('paymentBrick_container').hidden=true;
  const titles={approved:'Pagamento aprovado',rejected:'Pagamento recusado',pending:'Aguardando pagamento',in_process:'Pagamento em análise',processing:'Conferindo a tentativa anterior',cancelled:'Pagamento cancelado',refunded:'Estorno registrado',charged_back:'Pagamento em contestação',in_mediation:'Pagamento em análise'};
  byId('status').textContent=(titles[data.status]??'Pagamento em verificação')+(!isLive()?' · teste':'');
@@ -47,7 +50,12 @@ async function loadScript(src){await new Promise((resolve,reject)=>{const script
 async function initialize(){
  try{
   const config=await api('config?orderId='+encodeURIComponent(session.orderId));
+  if(Number.isFinite(config.amount)&&config.amount>0){
+   byId('orderAmount').textContent=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(config.amount);
+   byId('orderSummary').hidden=false;
+  }
   byId('notice').textContent=isLive()?'Pague com Pix ou cartão. A confirmação aparece automaticamente.':'Ambiente de teste: use somente dados e cartões de teste do Mercado Pago. Nenhum pedido real será enviado.';
+  byId('notice').hidden=isLive();
   byId('cancel').hidden=false;
   const previous=await api('status?orderId='+encodeURIComponent(session.orderId));
   if(previous.status!=='not_started'){render(previous);armPolling(previous);return;}
@@ -60,10 +68,11 @@ async function initialize(){
   const payer={...(config.payer?.email?{email:config.payer.email}:{}),...(name.length?{firstName:name[0],lastName:name.slice(1).join(' ')}:{})};
   await mp.bricks().create('payment','paymentBrick_container',{
    initialization:{amount:config.amount,...(Object.keys(payer).length?{payer}:{})},
-   customization:{paymentMethods:{creditCard:'all',debitCard:'all',bankTransfer:'all',maxInstallments:12}},
-   callbacks:{onReady:()=>{byId('message').textContent=isLive()?'Escolha Pix ou cartão para pagar.':'Escolha Pix ou cartão para simular o pagamento.';},
-    onError:()=>{byId('message').textContent='Confira os dados ou reabra este pagamento.';},
+   customization:{visual:{style:{customVariables:{baseColor:'#202124'}}},paymentMethods:{creditCard:'all',debitCard:'all',bankTransfer:'all',maxInstallments:12}},
+   callbacks:{onReady:()=>{byId('message').hidden=true;},
+    onError:()=>{byId('message').hidden=false;byId('message').textContent='Confira os dados ou reabra este pagamento.';},
     onSubmit:async({formData})=>{
+     byId('message').hidden=false;
      byId('message').textContent='Consultando o Mercado Pago…';
      try{const result=await api('payments',{orderId:session.orderId,formData});render(result);armPolling(result);}
      catch(e){showError(e);byId('result').hidden=false;armPolling({status:'processing'});throw e;}

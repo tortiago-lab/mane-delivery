@@ -3,11 +3,40 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pagamento · Mané Delivery</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;color:#202124;background:#fff}main{max-width:620px;margin:auto;padding:16px}.notice{padding:12px 16px;border-radius:12px;background:#fff5c4;font-size:14px;line-height:1.5}#message{line-height:1.5}button{padding:12px 18px;border:0;border-radius:10px;background:#202124;color:white;cursor:pointer}#pix img{display:block;width:220px;max-width:100%;margin:auto}textarea{width:100%;min-height:90px;margin:12px 0}#result{padding:16px;background:#f5f6f7;border-radius:12px;margin-top:16px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font:16px system-ui,-apple-system,sans-serif;color:#202124;background:#f7f7f5}
+main{max-width:680px;margin:0 auto;padding:24px 16px 32px}
+.payment-card{background:#fff;border:1px solid #e8e8e3;border-radius:24px;overflow:hidden;box-shadow:0 8px 32px #20212406}
+.heading{padding:24px 24px 20px;border-bottom:1px solid #eeeeea}
+.brand{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:#63655e}
+.brand-mark{width:10px;height:10px;border-radius:50%;background:#f4c430}
+h1{margin:12px 0 8px;font-size:24px;line-height:1.2;letter-spacing:-.025em}
+.intro{margin:0;color:#6b6e70;font-size:14px;line-height:1.5}
+.summary{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:20px;padding:16px;background:#fff9df;border:1px solid #f2e6b9;border-radius:14px}
+.summary span{font-size:14px;font-weight:600}.summary strong{font-size:26px;letter-spacing:-.04em;white-space:nowrap}
+.payment-body{padding:8px 20px 20px}.notice{margin:16px 0 0;padding:12px 16px;border-radius:12px;background:#fff5c4;font-size:14px;line-height:1.5}
+#message{font-size:14px;color:#606366;line-height:1.5;margin:14px 4px}
+.security{display:flex;align-items:center;justify-content:center;gap:7px;margin:18px 0 0;color:#6b6e70;font-size:12px;text-align:center;line-height:1.5}.security svg{flex:none}
+button{padding:13px 18px;border:0;border-radius:12px;background:#202124;color:white;cursor:pointer;font:600 14px system-ui;min-height:46px}button:focus-visible,textarea:focus-visible{outline:3px solid #c9a32b;outline-offset:3px}
+#pix img{display:block;width:220px;max-width:100%;margin:16px auto}textarea{width:100%;min-height:90px;margin:12px 0;padding:12px;border:1px solid #d7d9d9;border-radius:10px;font:14px monospace;resize:vertical}
+#result{padding:20px;background:#f5f6f4;border:1px solid #e6e8e3;border-radius:16px;margin-top:16px}#status{margin:0 0 12px;font-size:21px}#detail{font-size:14px;line-height:1.6}#copy,#refresh{width:100%;margin-top:8px}
+.cancel-area{margin:16px 0 0;text-align:center}#cancel{background:transparent;color:#9e3026;font-size:13px;font-weight:500}
+@media(max-width:480px){main{padding:12px 8px 24px}.payment-card{border-radius:18px}.heading{padding:20px 16px 16px}.payment-body{padding:4px 12px 16px}h1{font-size:22px}.summary{padding:14px}.summary strong{font-size:24px}}
 </style></head>
 <body><main>
-<div class="notice" id="notice">Conferindo a disponibilidade do pagamento…</div>
+<article class="payment-card" aria-labelledby="paymentTitle">
+<header class="heading">
+<div class="brand"><span class="brand-mark" aria-hidden="true"></span>Mané Delivery</div>
+<h1 id="paymentTitle">Falta só o pagamento</h1>
+<p class="intro">Última etapa para confirmar seu pedido.</p>
+<div class="summary" id="orderSummary" hidden><span>Total do pedido</span><strong id="orderAmount"></strong></div>
+</header>
+<div class="payment-body">
+<div class="notice" id="notice" hidden></div>
 <p id="message" role="status">Conectando ao Mané…</p>
 <div id="paymentBrick_container"></div>
-<section id="result" hidden><h2 id="status">Consultando pagamento</h2><div id="pix" hidden><img id="qr" alt="QR Code Pix"><label for="pixCode">Código Pix</label><textarea id="pixCode" readonly></textarea><button id="copy" type="button">Copiar código</button></div><p id="detail"></p><button id="refresh" type="button">Consultar resultado</button></section><p><button id="cancel" type="button" hidden>Cancelar pagamento e pedido</button></p>
+<section id="result" hidden><h2 id="status">Consultando pagamento</h2><div id="pix" hidden><img id="qr" alt="QR Code Pix"><label for="pixCode">Código Pix</label><textarea id="pixCode" readonly></textarea><button id="copy" type="button">Copiar código Pix</button></div><p id="detail"></p><button id="refresh" type="button">Consultar resultado</button></section>
+</div></article>
+<p class="security"><svg width="14" height="16" viewBox="0 0 14 16" fill="none" aria-hidden="true"><rect x="1" y="6" width="12" height="9" rx="2" stroke="currentColor"/><path d="M4 6V4a3 3 0 0 1 6 0v2" stroke="currentColor"/></svg>Ambiente de pagamento seguro</p>
+<p class="cancel-area"><button id="cancel" type="button" hidden>Cancelar pagamento e pedido</button></p>
 </main><script src="mercadopago-checkout.js" defer></script></body></html>

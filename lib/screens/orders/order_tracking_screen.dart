@@ -257,7 +257,7 @@ class OrderTrackingScreen extends StatelessWidget {
 
     switch (normalized) {
       case 'aguardando pagamento':
-        if (_isMercadoPago) return 'Aguardando pagamento pelo Mercado Pago';
+        if (_isMercadoPago) return 'Aguardando pagamento online';
         return _isInfinitePay
             ? 'Aguardando pagamento pela InfinitePay'
             : 'Aguardando seu pagamento Pix';
@@ -931,7 +931,10 @@ class OrderTrackingScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _buildInformationRow(label: 'Restaurante', value: restaurantName),
           const SizedBox(height: 12),
-          _buildInformationRow(label: 'Pagamento', value: paymentMethod),
+          _buildInformationRow(
+            label: 'Pagamento',
+            value: _isMercadoPago ? 'Pagamento online' : paymentMethod,
+          ),
           const SizedBox(height: 12),
           _buildInformationRow(
             label: 'Total',
