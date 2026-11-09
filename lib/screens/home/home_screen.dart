@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/restaurant.dart';
+import '../../services/product_image_url.dart';
 import '../../providers/restaurant_provider.dart';
 import '../restaurant/restaurant_details_screen.dart';
 import 'promo_banner.dart';
@@ -29,6 +30,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _restaurantsStream =
+      FirebaseFirestore.instance.collection('restaurantes').snapshots();
   final TextEditingController _searchController = TextEditingController();
 
   String _selectedCategory = 'Todos';
@@ -445,7 +448,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final localRestaurants = restaurantProvider.restaurants;
 
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('restaurantes').snapshots(),
+      stream: _restaurantsStream,
       builder: (context, snapshot) {
         final restaurants = snapshot.hasData
             ? _restaurantsFromSnapshot(
@@ -1969,30 +1972,38 @@ class _RestaurantPhoto extends StatelessWidget {
     final primary = url.trim();
     final alternative = fallbackUrl.trim();
 
-    Widget load(String candidate, {bool allowFallback = true}) {
-      if (candidate.isEmpty) return _placeholder();
-      return Image.network(
-        candidate,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        errorBuilder: (context, error, stackTrace) {
-          debugPrint(
-            'Mané Delivery: falha ao carregar imagem: $candidate — $error',
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pixels = imageDecodeWidth(
+          constraints.maxWidth,
+          MediaQuery.devicePixelRatioOf(context),
+          maximumWidth: 1000,
+        );
+        Widget load(String candidate, {bool allowFallback = true}) {
+          if (candidate.isEmpty) return _placeholder();
+          return Image.network(
+            productImageUrl(candidate, maximumWidth: pixels),
+            cacheWidth: pixels,
+            filterQuality: FilterQuality.medium,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            errorBuilder: (context, error, stackTrace) {
+              if (allowFallback &&
+                  alternative.isNotEmpty &&
+                  alternative != candidate) {
+                return load(alternative, allowFallback: false);
+              }
+              return _placeholder();
+            },
           );
-          if (allowFallback &&
-              alternative.isNotEmpty &&
-              alternative != candidate) {
-            return load(alternative, allowFallback: false);
-          }
-          return _placeholder();
-        },
-      );
-    }
+        }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: load(primary.isNotEmpty ? primary : alternative),
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(radius),
+          child: load(primary.isNotEmpty ? primary : alternative),
+        );
+      },
     );
   }
 }

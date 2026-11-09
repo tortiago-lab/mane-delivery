@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 /// Repeats logical banners on consecutive physical pages. Wrapping from the
 /// last banner to the first therefore remains a forward slide, never a rewind.
@@ -122,4 +123,41 @@ class ContinuousBannerPagerState extends State<ContinuousBannerPager>
               widget.itemBuilder(context, page % widget.count),
         ),
       );
+}
+
+/// Only the dots listen to page changes; the catalog stays outside the rebuild.
+class BannerPageIndicator extends StatelessWidget {
+  const BannerPageIndicator({
+    super.key,
+    required this.page,
+    required this.count,
+    required this.color,
+  });
+  final ValueListenable<int> page;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<int>(
+    valueListenable: page,
+    builder: (context, current, _) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: List.generate(
+        count,
+        (index) => AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          width: count > 0 && index == current % count ? 24 : 7,
+          height: 7,
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(
+            color: count > 0 && index == current % count
+                ? color
+                : const Color(0xFFD9D9D9),
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+      ),
+    ),
+  );
 }

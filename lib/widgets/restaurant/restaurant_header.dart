@@ -1,7 +1,6 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../services/product_image_url.dart';
 
 const Color _backgroundColor = Color(0xFF1C1C1C);
 const Color _surfaceColor = Color(0xFFFFFFFF);
@@ -41,8 +40,8 @@ class RestaurantHeader extends StatelessWidget {
     final coverHeight = screenWidth < 600
         ? 130.0
         : screenWidth < 1024
-            ? 170.0
-            : 210.0;
+        ? 170.0
+        : 210.0;
     final collapsedHeight = topPadding + kToolbarHeight;
     final expandedHeight = collapsedHeight + coverHeight;
 
@@ -232,7 +231,11 @@ class RestaurantHeader extends StatelessWidget {
                       color: collapsedProgress > 0.52
                           ? _textColor
                           : Colors.white,
-                      fontSize: _lerp(screenWidth < 600 ? 18.0 : 22.0, 16.5, collapsedProgress),
+                      fontSize: _lerp(
+                        screenWidth < 600 ? 18.0 : 22.0,
+                        16.5,
+                        collapsedProgress,
+                      ),
                       height: 1.05,
                       fontWeight: FontWeight.w900,
                       letterSpacing: -0.45,
@@ -329,11 +332,16 @@ class _RestaurantBanner extends StatelessWidget {
       return placeholder;
     }
 
+    final pixels = imageDecodeWidth(
+      MediaQuery.sizeOf(context).width,
+      MediaQuery.devicePixelRatioOf(context),
+    );
     return Image.network(
-      imageUrl,
+      productImageUrl(imageUrl, maximumWidth: pixels),
+      cacheWidth: pixels,
       fit: BoxFit.cover,
       alignment: Alignment.center,
-      filterQuality: FilterQuality.high,
+      filterQuality: FilterQuality.medium,
       errorBuilder: (context, error, stackTrace) => placeholder,
       loadingBuilder: (context, child, loadingProgress) {
         if (loadingProgress == null) {
@@ -400,10 +408,12 @@ class _RestaurantLogoImage extends StatelessWidget {
       return placeholder;
     }
 
+    final pixels = imageDecodeWidth(80, MediaQuery.devicePixelRatioOf(context));
     return Image.network(
-      imageUrl,
+      productImageUrl(imageUrl, maximumWidth: pixels),
+      cacheWidth: pixels,
       fit: BoxFit.cover,
-      filterQuality: FilterQuality.high,
+      filterQuality: FilterQuality.medium,
       errorBuilder: (context, error, stackTrace) => placeholder,
     );
   }
@@ -427,21 +437,18 @@ class _HeaderButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Material(
-            color: Colors.white.withValues(alpha: 0.92),
-            shape: CircleBorder(
-              side: BorderSide(color: _borderColor.withValues(alpha: 0.95)),
-            ),
-            child: InkWell(
-              onTap: onPressed,
-              customBorder: const CircleBorder(),
-              child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
+        child: Material(
+          color: Colors.white,
+          shape: CircleBorder(
+            side: BorderSide(color: _borderColor.withValues(alpha: 0.95)),
+          ),
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(icon, color: iconColor, size: 22),
             ),
           ),
         ),

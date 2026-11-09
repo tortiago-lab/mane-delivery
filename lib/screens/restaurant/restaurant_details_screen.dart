@@ -120,6 +120,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   final Map<int, ItemCarrinho> _cartItems = {};
   // O Mané Inteligente nunca adiciona produtos automaticamente.
   List<Produto> _maneSmartCatalog = const <Produto>[];
+  QuerySnapshot<Map<String, dynamic>>? _catalogSnapshot;
   bool _maneSmartEnabled = true;
   String _maneSmartMode = 'misto';
   bool _maneSmartOfferShown = false;
@@ -132,7 +133,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
   final GlobalKey<ContinuousBannerPagerState> _restaurantCarouselKey =
       GlobalKey<ContinuousBannerPagerState>();
-  int _restaurantCarouselPage = 0;
+  final ValueNotifier<int> _restaurantCarouselPage = ValueNotifier<int>(0);
 
   late final Stream<QuerySnapshot<Map<String, dynamic>>> _productsStream;
 
@@ -163,6 +164,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
 
   @override
   void dispose() {
+    _restaurantCarouselPage.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -582,6 +584,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   List<Produto> _availableProducts(
     QuerySnapshot<Map<String, dynamic>> snapshot,
   ) {
+    // Cart and search updates reuse the catalog. New Firestore snapshots always
+    // rebuild it so availability, prices and option groups stay up to date.
+    if (identical(snapshot, _catalogSnapshot)) return _maneSmartCatalog;
     final products = snapshot.docs
         .where((document) => _isProductAvailable(document.data()))
         .map(_productFromDocument)
@@ -603,6 +608,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       return _normalizeText(first.nome).compareTo(_normalizeText(second.nome));
     });
 
+    _catalogSnapshot = snapshot;
     return products;
   }
 
@@ -1698,7 +1704,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                         autoPlay: activeImages > 1,
                         onIndexChanged: (index) {
                           if (mounted) {
-                            setState(() => _restaurantCarouselPage = index);
+                            _restaurantCarouselPage.value = index;
                           }
                         },
                         itemBuilder: (context, index) {
@@ -1715,25 +1721,10 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(pageCount, (index) {
-                      final selected =
-                          index == _restaurantCarouselPage % pageCount;
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        width: selected ? 24 : 7,
-                        height: 7,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: selected
-                              ? accentColor
-                              : const Color(0xFFD9D9D9),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      );
-                    }),
+                  BannerPageIndicator(
+                    page: _restaurantCarouselPage,
+                    count: pageCount,
+                    color: accentColor,
                   ),
                 ],
               ),
@@ -2554,6 +2545,11 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     required double borderRadius,
     required double iconSize,
   }) {
+    final pixels = imageDecodeWidth(
+      width,
+      MediaQuery.devicePixelRatioOf(context),
+      maximumWidth: 600,
+    );
     final placeholder = Container(
       width: width,
       height: height,
@@ -2574,12 +2570,12 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       child: imageUrl.trim().isEmpty
           ? placeholder
           : Image.network(
-              productImageUrl(imageUrl, maximumWidth: 600),
+              productImageUrl(imageUrl, maximumWidth: pixels),
               width: width,
               height: height,
               fit: BoxFit.cover,
-              cacheWidth: (width * 3).round(),
-              filterQuality: FilterQuality.high,
+              cacheWidth: pixels,
+              filterQuality: FilterQuality.medium,
               gaplessPlayback: true,
               excludeFromSemantics: true,
               loadingBuilder: (context, child, loadingProgress) {
@@ -2785,6 +2781,10 @@ class _RestaurantCarouselPhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pixels = imageDecodeWidth(
+      MediaQuery.sizeOf(context).width.clamp(1, 1120),
+      MediaQuery.devicePixelRatioOf(context),
+    );
     final hasImage = imageUrl.trim().isNotEmpty;
     final radius = BorderRadius.circular(compact ? 18 : 22);
 
@@ -2797,12 +2797,13 @@ class _RestaurantCarouselPhoto extends StatelessWidget {
         ),
         child: hasImage
             ? Image.network(
-                imageUrl,
+                productImageUrl(imageUrl, maximumWidth: pixels),
+                cacheWidth: pixels,
                 width: double.infinity,
                 height: double.infinity,
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
-                filterQuality: FilterQuality.high,
+                filterQuality: FilterQuality.medium,
                 gaplessPlayback: true,
                 loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) return child;

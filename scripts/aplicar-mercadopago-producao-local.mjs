@@ -9,13 +9,17 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
-  ["lib/widgets/restaurant/continuous_banner_pager.dart", []],
+  ["lib/widgets/restaurant/restaurant_header.dart", ["0dbb07c43709d287d4ebc1d4c1664bc0d69a93a30630be78f1c6e601c2d62690"]],
+  ["lib/screens/home/promo_banner.dart", ["e64ebf0e979cd37973fa1646fa441da8bc136d87295818ea5c6df58dc7d9584b"]],
+  ["lib/screens/home/home_screen.dart", ["0eddd64ad02edbb5c11e18f1822de0c7987b1554a5ed724aebf813703aa0d92c"]],
+  ["lib/services/product_image_url.dart", ["8da2ecba9d811511d725ae16974b7afc8c189a1de761872610eec27ca632a0bc"]],
+  ["lib/widgets/restaurant/continuous_banner_pager.dart", ["b074b79ee964b1dfd765f6b29fa3e6382e21bb22c75e6ee2f548ffbf805acce2", ]],
   ["lib/widgets/restaurant/restaurant_summary.dart", []],
   ["lib/widgets/cart/cart_suggestion_card.dart", []],
   ["lib/widgets/checkout/checkout_footer_layout.dart", ["bfc728d29fac8667846f7928fc5cb9b6e5115ba25634c41219d44492efe7b6e8"]],
   ["lib/services/checkout_google_sign_in.dart", ["4d4128eaf5b6fe13de5deb46e71f134dc188dda1b63801748878d5b1e59cb33d", ]],
   ["lib/screens/auth/checkout_identity_screen.dart", ["9f6d884753f6c7e186b5e9c4345225fa9345d43013fb088ecd50dea977202ca2", "92ce05d0ef354684a32ce2741c1da022d21c8c80246352d1016f8a25d4f62ce0"]],
-  ["lib/screens/restaurant/restaurant_details_screen.dart", ["aaa527c8c0688e3b4cb749e6dc3b9b42115bcace60856ebfc16691b1022e21fb", "693c78402e6ff491e8d92d38b2a968af6c34d866fc6ab2ae9985fd8df9d48cc5", "7b8b39c747c2c8117323dfc0bf1662ff2484fe51e481e368cc15c3691b737a5b", "83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
+  ["lib/screens/restaurant/restaurant_details_screen.dart", ["25457f7ee314e27dfafc25aa14a69a0ca48ef99173e45c6035e51c0b799fc1d5", "aaa527c8c0688e3b4cb749e6dc3b9b42115bcace60856ebfc16691b1022e21fb", "693c78402e6ff491e8d92d38b2a968af6c34d866fc6ab2ae9985fd8df9d48cc5", "7b8b39c747c2c8117323dfc0bf1662ff2484fe51e481e368cc15c3691b737a5b", "83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
   ["lib/services/customer_profile_validation.dart", []],
   ["lib/screens/profile/profile_screen.dart", ["0eb0ee1eb307609bdebfc9b5b9d3667647fb9e8cffedc0a98ac720b38b024366", "33564e7ae40df712f64289601c08f179dd41015a47da2b2231455ce4d8ffdaa2", "db09ba446e7ab6c06bfb1e8ff8f05ee0b03e0778ef87172a8488d5e9aa8d975f"]],
   [
@@ -158,7 +162,7 @@ const legacySuggestion="  Widget _buildManeSmartCartCard({\n    required Produto
 const currentSuggestion="  Widget _buildManeSmartCartCard({\n    required Produto suggestion,\n    required VoidCallback onDismiss,\n    required VoidCallback onAdd,\n  }) => CartSuggestionCard(\n    product: suggestion,\n    onDismiss: onDismiss,\n    onAdd: onAdd,\n  );\n\n";
 const suggestionImport="import '../../widgets/cart/cart_suggestion_card.dart';";
 const restaurantSummaryImport="import '../../widgets/restaurant/restaurant_summary.dart';";
-const restaurantSections=[{"start": "  Widget _buildRestaurantSummary({", "end": "  Widget _restaurantInformationLine(", "accepted": ["e07941a110a8869cac09dfe3e496aae410b71a4e92566b98c714ae7c53b5dfe0"]}, {"start": "  Widget _buildRestaurantCarousel({", "end": "  Widget _buildSearchField()", "accepted": ["676d5f8924c02a3e6be0ed1aa7224df6cb45eee0baa370f45e03b4485de588e2", "550bd0497f42dcbadcba8401284c31650d54cc17b3af07830bef1d69613cb7c2"]}];
+const restaurantSections=[{"start": "  Widget _buildRestaurantSummary({", "end": "  Widget _restaurantInformationLine(", "accepted": ["e07941a110a8869cac09dfe3e496aae410b71a4e92566b98c714ae7c53b5dfe0", "470035c5db5331ae2102a4083c5031977ab2255d258fe362cb0405519057cd0e"]}, {"start": "  Widget _buildRestaurantCarousel({", "end": "  Widget _buildSearchField()", "accepted": ["676d5f8924c02a3e6be0ed1aa7224df6cb45eee0baa370f45e03b4485de588e2", "550bd0497f42dcbadcba8401284c31650d54cc17b3af07830bef1d69613cb7c2", "52d4f3c69bf2ab1e9ecfa72f4ff55eaa4f9250dd19f9fca69415aa64fd58ec05"]}, {"start": "  List<Produto> _availableProducts(", "end": "  String _productsErrorMessage(", "accepted": ["f2e861cf795a19316fdd5fccbbcb51e1bf82bf8624fc842611667b083e7ddc4a"]}, {"start": "  Widget _buildProductImage({", "end": "  Widget _buildAddButton(", "accepted": ["2f10fedea7ebc2e1227b00ec5077ef7bffbb67b86c6aaf1a1acf24274ad0a3a3"]}, {"start": "class _RestaurantCarouselPhoto extends StatelessWidget {", "end": "class _RestaurantCarouselPlaceholder extends StatelessWidget {", "accepted": ["fa3f1e61774e3983568d82545a96b413892fe7ea8a25b877dfc0ca660c66e8f3"]}];
 function reviewedSection(text,start,end){
  if(text.split(start).length!==2||text.split(end).length!==2)throw Error('Secao do restaurante precisa ser revisada. Nada foi aplicado.');
  const a=text.indexOf(start),b=text.indexOf(end,a);
@@ -204,6 +208,28 @@ for(const [path,accepted] of files){
      local=local.replace(headerImport,headerImport+'\n'+continuousBannerImport);
     }
    }
+   // Apply state changes separately from reviewed rendering sections so local
+   // checkout/custom behavior survives. Reject unfamiliar state before writing.
+   if(target.includes('ValueNotifier<int> _restaurantCarouselPage')){
+    const oldPage='  int _restaurantCarouselPage = 0;';
+    const newPage='  final ValueNotifier<int> _restaurantCarouselPage = ValueNotifier<int>(0);';
+    if(!local.includes(newPage)){
+     if(local.split(oldPage).length!==2)throw Error('Estado dos banners precisa ser revisado. Nada foi aplicado.');
+     local=local.replace(oldPage,()=>newPage);
+    }
+    const disposal='    _restaurantCarouselPage.dispose();';
+    const disposeAnchor='    _searchController.dispose();';
+    if(!local.includes(disposal)){
+     if(local.split(disposeAnchor).length!==2)throw Error('Dispose dos banners precisa ser revisado. Nada foi aplicado.');
+     local=local.replace(disposeAnchor,disposal+'\n'+disposeAnchor);
+    }
+    const cache='  QuerySnapshot<Map<String, dynamic>>? _catalogSnapshot;';
+    const cacheAnchor='  List<Produto> _maneSmartCatalog = const <Produto>[];';
+    if(!local.includes(cache)){
+     if(local.split(cacheAnchor).length!==2)throw Error('Cache do catalogo precisa ser revisado. Nada foi aplicado.');
+     local=local.replace(cacheAnchor,cacheAnchor+'\n'+cache);
+    }
+   }
    if(target.includes(restaurantSummaryImport)){
     for(const section of restaurantSections){
      const current=reviewedSection(local,section.start,section.end);
@@ -222,10 +248,10 @@ for(const [path,accepted] of files){
    target=local;
   }else throw Error('Arquivo local precisa ser preservado: '+path+'. Nada foi aplicado.');
  }
- if(!previous&&accepted.length&&!path.startsWith('web/mercadopago')&&!path.includes('mercadopago'))throw Error('Arquivo ausente: '+path+'. Nada foi aplicado.');
+ if(!previous&&accepted.length&&path!=='lib/widgets/restaurant/continuous_banner_pager.dart'&&!path.startsWith('web/mercadopago')&&!path.includes('mercadopago'))throw Error('Arquivo ausente: '+path+'. Nada foi aplicado.');
  const crlf=previous?.includes(Buffer.from('\r\n'));
  plans.push({file,previous,data:Buffer.from(crlf?normalize(target).replaceAll('\n','\r\n'):normalize(target))});
 }
 try{for(const p of plans){mkdirSync(dirname(p.file),{recursive:true});writeFileSync(p.file,p.data);}}
 catch(error){for(const p of plans){if(p.previous)writeFileSync(p.file,p.previous);else if(existsSync(p.file))unlinkSync(p.file);}throw error;}
-process.stdout.write('Fluxo Mercado Pago preparado: '+plans.length+' arquivo(s). Nenhuma cobranca, build ou publicacao realizada.\n');
+process.stdout.write('Atualizacao do cliente preparada: '+plans.length+' arquivo(s). Nenhuma cobranca, build ou publicacao realizada.\n');

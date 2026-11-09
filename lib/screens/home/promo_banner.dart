@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../services/product_image_url.dart';
 
 class PromoBanner extends StatefulWidget {
   final Widget fallback;
@@ -14,6 +15,8 @@ class PromoBanner extends StatefulWidget {
 
 class _PromoBannerState extends State<PromoBanner> {
   final PageController _pageController = PageController();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _bannersStream =
+      FirebaseFirestore.instance.collection('admin_banners').snapshots();
 
   Timer? _timer;
 
@@ -57,9 +60,7 @@ class _PromoBannerState extends State<PromoBanner> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('admin_banners')
-          .snapshots(),
+      stream: _bannersStream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
           return widget.fallback;
@@ -128,6 +129,10 @@ class _PromoBannerState extends State<PromoBanner> {
                   // A imagem usa contain: nenhum texto é cortado.
                   final bannerWidth = constraints.maxWidth;
                   final bannerHeight = bannerWidth / 3.2;
+                  final pixels = imageDecodeWidth(
+                    bannerWidth,
+                    MediaQuery.devicePixelRatioOf(context),
+                  );
                   return SizedBox(
                     width: double.infinity,
                     height: bannerHeight,
@@ -152,7 +157,11 @@ class _PromoBannerState extends State<PromoBanner> {
                             fit: StackFit.expand,
                             children: [
                               Image.network(
-                                banner.imageUrl,
+                                productImageUrl(
+                                  banner.imageUrl,
+                                  maximumWidth: pixels,
+                                ),
+                                cacheWidth: pixels,
                                 width: double.infinity,
                                 height: double.infinity,
 
@@ -161,7 +170,7 @@ class _PromoBannerState extends State<PromoBanner> {
                                 fit: BoxFit.contain,
 
                                 alignment: Alignment.center,
-                                filterQuality: FilterQuality.high,
+                                filterQuality: FilterQuality.medium,
                                 gaplessPlayback: true,
                                 loadingBuilder:
                                     (context, child, loadingProgress) {
