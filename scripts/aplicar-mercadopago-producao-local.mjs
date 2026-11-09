@@ -9,6 +9,7 @@ const source=git('rev-parse','--verify','FETCH_HEAD^{commit}').trim();
 const normalize=s=>s.replace(/^\uFEFF/,'').replaceAll('\r\n','\n');
 const hash=s=>createHash('sha256').update(normalize(s)).digest('hex');
 const files=[
+  ["lib/widgets/checkout/checkout_footer_layout.dart", ["bfc728d29fac8667846f7928fc5cb9b6e5115ba25634c41219d44492efe7b6e8"]],
   ["lib/services/checkout_google_sign_in.dart", ["4d4128eaf5b6fe13de5deb46e71f134dc188dda1b63801748878d5b1e59cb33d", ]],
   ["lib/screens/auth/checkout_identity_screen.dart", ["9f6d884753f6c7e186b5e9c4345225fa9345d43013fb088ecd50dea977202ca2", "92ce05d0ef354684a32ce2741c1da022d21c8c80246352d1016f8a25d4f62ce0"]],
   ["lib/screens/restaurant/restaurant_details_screen.dart", ["83f849e4441407003d30733a832c377b65345194f4fa5278cb7acbfe84335400"]],
@@ -24,6 +25,7 @@ const files=[
   [
     "lib/screens/checkout/checkout_screen.dart",
     [
+      "062e44ef3e60d4d215aac5a4335877e5797aefc50680c94e9d9e584c0d4dfb98",
       "626959c62297a38b61b04d6bb74e14b38406ea1fee813330fd77f8173a79bcfd",
       "fd45eebab4e9708458767f201587ebf4417e961f6578715c3525b4b2f149cdf6",
       "2d9dbfbeff395a4be295f9a2477bac27f59564e340714354c5ccef37dc8070dd",

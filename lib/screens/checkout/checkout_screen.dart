@@ -88,7 +88,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _loadingDeliveryFees = true;
   bool _deliveryFeesLoadFailed = false;
   bool _profileComplete = false;
-  bool _addressFromProfile = false;
   bool _couponApplied = false;
   bool _infinitePayEnabled = false;
   String _infinitePayAvailabilityMessage = 'Verificando disponibilidade...';
@@ -794,7 +793,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _customerPhone = null;
           _addressData = null;
           _deliveryAddress = null;
-          _addressFromProfile = false;
           _profileComplete = false;
           _loadingProfile = false;
         });
@@ -839,11 +837,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         if (loadedAddress.isValid) {
           _addressData = loadedAddress;
           _deliveryAddress = loadedAddress.fullAddress;
-          _addressFromProfile = true;
         } else {
           _addressData = null;
           _deliveryAddress = null;
-          _addressFromProfile = false;
         }
       });
 
@@ -922,7 +918,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (!_profileComplete) {
-      return 'Informar dados do cliente';
+      return 'Completar cadastro';
     }
 
     if (!_hasAddress) {
@@ -955,6 +951,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   IconData get _primaryCheckoutActionIcon {
+    if (_pendingMercadoPagoOrder != null) return Icons.payment_rounded;
     if (!_profileComplete) {
       return Icons.person_add_alt_1_rounded;
     }
@@ -2084,50 +2081,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 220),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildProgressCard(),
-                const SizedBox(height: 24),
                 _buildSectionTitle(
                   title: 'Seu pedido',
                   icon: Icons.shopping_bag_outlined,
                 ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 10),
                 _buildOrderItemsCard(),
-                const SizedBox(height: 25),
+                const SizedBox(height: 20),
                 _buildSectionTitle(
-                  title: 'Dados do cliente',
-                  icon: Icons.person_outline_rounded,
-                ),
-                const SizedBox(height: 11),
-                _buildCustomerCard(),
-                const SizedBox(height: 25),
-                _buildSectionTitle(
-                  title: 'Endereço de entrega',
+                  title: 'Entrega',
                   icon: Icons.location_on_outlined,
                 ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 10),
+                _buildCustomerCard(),
+                const SizedBox(height: 8),
                 _buildDeliveryCard(),
-                const SizedBox(height: 25),
-                _buildSectionTitle(
-                  title: 'Taxa de entrega',
-                  icon: Icons.delivery_dining_outlined,
-                ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 8),
                 _buildDeliveryFeeCard(),
-                const SizedBox(height: 25),
-                _buildSectionTitle(
-                  title: 'Descrição da entrega',
-                  icon: Icons.delivery_dining_outlined,
+                const SizedBox(height: 8),
+                _buildOptionalSection(
+                  title: 'Instruções de entrega',
+                  icon: Icons.notes_rounded,
+                  initiallyExpanded: _deliveryDescriptionController.text
+                      .trim()
+                      .isNotEmpty,
+                  child: _buildDeliveryDescriptionCard(),
                 ),
-                const SizedBox(height: 11),
-                _buildDeliveryDescriptionCard(),
-                const SizedBox(height: 25),
+                const SizedBox(height: 20),
                 _buildSectionTitle(
                   title: 'Pagamento',
                   icon: Icons.account_balance_wallet_outlined,
@@ -2150,20 +2137,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   completed: _hasPayment,
                   onTap: _openPaymentMethods,
                 ),
-                const SizedBox(height: 25),
-                _buildSectionTitle(
-                  title: 'Cupom de desconto',
+                const SizedBox(height: 12),
+                _buildOptionalSection(
+                  title: _couponApplied ? 'Cupom aplicado' : 'Adicionar cupom',
                   icon: Icons.local_offer_outlined,
+                  initiallyExpanded: _couponApplied,
+                  child: _buildCouponCard(),
                 ),
-                const SizedBox(height: 11),
-                _buildCouponCard(),
-                const SizedBox(height: 25),
+                const SizedBox(height: 20),
                 _buildSectionTitle(
-                  title: 'Valores',
+                  title: 'Resumo dos valores',
                   icon: Icons.receipt_long_outlined,
                 ),
-                const SizedBox(height: 11),
+                const SizedBox(height: 10),
                 _buildValuesCard(),
+                const SizedBox(height: 12),
+                Center(
+                  child: TextButton.icon(
+                    onPressed: _confirmingOrder ? null : _cancelOrder,
+                    icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                    label: const Text('Cancelar pedido'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFF9C3931),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -2173,167 +2171,95 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _buildProgressCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Row(
-        children: [
-          _buildProgressItem(
-            icon: Icons.shopping_bag_rounded,
-            label: 'Pedido',
-            completed: true,
-          ),
-          _buildProgressLine(completed: _profileComplete),
-          _buildProgressItem(
-            icon: Icons.person_rounded,
-            label: 'Cliente',
-            completed: _profileComplete,
-          ),
-          _buildProgressLine(completed: _hasAddress),
-          _buildProgressItem(
-            icon: Icons.location_on_rounded,
-            label: 'Entrega',
-            completed: _hasAddress,
-          ),
-          _buildProgressLine(completed: _hasPayment),
-          _buildProgressItem(
-            icon: Icons.account_balance_wallet_rounded,
-            label: 'Pagamento',
-            completed: _hasPayment,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildProgressItem({
+  Widget _buildOptionalSection({
+    required String title,
     required IconData icon,
-    required String label,
-    required bool completed,
-  }) {
-    return Column(
+    required Widget child,
+    bool initiallyExpanded = false,
+  }) => Container(
+    decoration: BoxDecoration(
+      color: Colors.white,
+      border: Border.all(color: _borderColor),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: ExpansionTile(
+      key: PageStorageKey(title),
+      initiallyExpanded: initiallyExpanded,
+      maintainState: true,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+      leading: Icon(icon, size: 19, color: _mutedColor),
+      title: Text(
+        title,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      children: [child],
+    ),
+  );
+
+  Widget _buildOrderItemsCard() => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: _borderColor),
+    ),
+    child: Column(
       children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: completed ? _accentColor : const Color(0xFFE9EDF0),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            completed ? Icons.check_rounded : icon,
-            color: completed ? Colors.white : _mutedColor,
-            size: 20,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: TextStyle(
-            color: completed ? _primaryColor : _mutedColor,
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProgressLine({required bool completed}) {
-    return Expanded(
-      child: Container(
-        height: 3,
-        margin: const EdgeInsets.fromLTRB(8, 0, 8, 20),
-        decoration: BoxDecoration(
-          color: completed ? _accentColor : const Color(0xFFE5E9EC),
-          borderRadius: BorderRadius.circular(10),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOrderItemsCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: _borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: _primaryColor.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.restaurantName,
-                  style: const TextStyle(
-                    color: _primaryColor,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: _accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${widget.itemCount} '
-                  '${widget.itemCount == 1 ? 'item' : 'itens'}',
-                  style: const TextStyle(
-                    color: _accentColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (widget.items.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 15),
-              child: Divider(height: 1),
-            ),
-            ...List.generate(widget.items.length, (index) {
-              final item = widget.items[index];
-
-              return Column(
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildOrderItem(item),
-                  if (index != widget.items.length - 1)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 14),
-                      child: Divider(height: 1),
+                  Text(
+                    widget.restaurantName,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                     ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${widget.itemCount} ${widget.itemCount == 1 ? 'item' : 'itens'}',
+                    style: const TextStyle(fontSize: 12, color: _mutedColor),
+                  ),
                 ],
-              );
-            }),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: _confirmingOrder ? null : _goBackToMenu,
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Adicionar'),
+              style: TextButton.styleFrom(foregroundColor: _primaryColor),
+            ),
           ],
+        ),
+        if (widget.items.isNotEmpty) ...[
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1),
+          ),
+          ...List.generate(
+            widget.items.length,
+            (index) => Column(
+              children: [
+                _buildOrderItem(widget.items[index]),
+                if (index != widget.items.length - 1)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Divider(height: 1),
+                  ),
+              ],
+            ),
+          ),
         ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
 
   Widget _buildOrderItem(ItemCarrinho item) {
     final grouped = _groupedSelections(item);
@@ -2343,19 +2269,19 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: 30,
+          height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: _primaryColor,
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(9),
           ),
           child: Text(
             '${item.quantidade}x',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 12,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
@@ -2369,7 +2295,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 style: const TextStyle(
                   color: _textColor,
                   fontSize: 15,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               if (grouped.isNotEmpty) ...[
@@ -2421,7 +2347,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           style: const TextStyle(
             color: _primaryColor,
             fontSize: 14,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
@@ -2517,27 +2443,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           completed: _hasAddress,
           onTap: _openAddressForm,
         ),
-        if (_addressFromProfile) ...[
-          const SizedBox(height: 8),
-          const Row(
-            children: [
-              Icon(
-                Icons.check_circle_outline_rounded,
-                color: _successColor,
-                size: 17,
-              ),
-              SizedBox(width: 6),
-              Text(
-                'Endereço carregado do perfil',
-                style: TextStyle(
-                  color: _successColor,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ],
       ],
     );
   }
@@ -2566,10 +2471,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _borderColor),
       ),
       child: Row(
@@ -2577,7 +2482,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           const Icon(Icons.delivery_dining_rounded, color: _accentColor),
           const SizedBox(width: 12),
-          Expanded(child: Text(message)),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 13,
+                color: _mutedColor,
+                height: 1.4,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2586,23 +2500,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildDeliveryDescriptionCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _borderColor),
       ),
       child: TextField(
         controller: _deliveryDescriptionController,
         enabled: !_confirmingOrder && !_pixFlowActive,
-        minLines: 2,
+        minLines: 1,
         maxLines: 3,
         maxLength: 180,
         textCapitalization: TextCapitalization.sentences,
         decoration: InputDecoration(
           hintText:
               'Ex.: entregar na portaria, casa dos fundos, portão azul...',
-          helperText: 'Informação opcional para facilitar a entrega.',
           prefixIcon: const Icon(Icons.notes_rounded, color: _accentColor),
           filled: true,
           fillColor: _backgroundColor,
@@ -2704,10 +2617,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(19),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _borderColor),
       ),
       child: Column(
@@ -2716,7 +2629,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             label: 'Subtotal',
             value: _formatPrice(widget.subtotal),
           ),
-          const SizedBox(height: 13),
+          const SizedBox(height: 10),
           _buildPriceRow(
             label: 'Taxa de entrega',
             value: waitingForNeighborhood
@@ -2733,7 +2646,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 : null,
           ),
           if (_discount > 0) ...[
-            const SizedBox(height: 13),
+            const SizedBox(height: 10),
             _buildPriceRow(
               label: 'Desconto',
               value: '- ${_formatPrice(_discount)}',
@@ -2741,7 +2654,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ],
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 17),
+            padding: EdgeInsets.symmetric(vertical: 12),
             child: Divider(height: 1),
           ),
           _buildPriceRow(
@@ -2757,14 +2670,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Widget _buildSectionTitle({required String title, required IconData icon}) {
     return Row(
       children: [
-        Icon(icon, color: _accentColor, size: 22),
+        Icon(icon, color: _mutedColor, size: 18),
         const SizedBox(width: 9),
         Text(
           title,
           style: const TextStyle(
             color: _primaryColor,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
@@ -2780,37 +2693,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }) {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: _confirmingOrder ? null : onTap,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           width: double.infinity,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: completed
-                  ? _successColor.withValues(alpha: 0.45)
-                  : _borderColor,
-            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _borderColor),
           ),
           child: Row(
             children: [
               Container(
-                width: 50,
-                height: 50,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
-                  color: completed
-                      ? const Color(0xFFE7F6EC)
-                      : _accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(15),
+                  color: _backgroundColor,
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                child: Icon(
-                  completed ? Icons.check_rounded : icon,
-                  color: completed ? _successColor : _accentColor,
-                ),
+                child: Icon(icon, size: 20, color: _mutedColor),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -2822,7 +2726,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       style: const TextStyle(
                         color: _primaryColor,
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -2866,7 +2770,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         Text(
           value,
           style: TextStyle(
-            color: valueColor ?? (highlighted ? _accentColor : _primaryColor),
+            color: valueColor ?? _primaryColor,
             fontSize: highlighted ? 20 : 15,
             fontWeight: FontWeight.w900,
           ),
@@ -2875,176 +2779,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _buildBottomBar() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 11, 16, 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: const Border(top: BorderSide(color: _borderColor)),
-          boxShadow: [
-            BoxShadow(
-              color: _primaryColor.withValues(alpha: 0.08),
-              blurRadius: 18,
-              offset: const Offset(0, -5),
-            ),
-          ],
-        ),
-        child: CheckoutFooterLayout(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    const Text(
-                      'Total do pedido',
-                      style: TextStyle(
-                        color: _mutedColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      _deliveryFeeSelected
-                          ? _formatPrice(_total)
-                          : 'A calcular',
-                      style: const TextStyle(
-                        color: _primaryColor,
-                        fontSize: 21,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 55,
-                        child: OutlinedButton.icon(
-                          onPressed: _confirmingOrder ? null : _goBackToMenu,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: _primaryColor,
-                            side: const BorderSide(
-                              color: _primaryColor,
-                              width: 1.4,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(17),
-                            ),
-                          ),
-                          icon: const Icon(Icons.arrow_back_rounded, size: 20),
-                          label: const Text(
-                            'Pedir mais',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontWeight: FontWeight.w900),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      flex: 2,
-                      child: SizedBox(
-                        height: 55,
-                        child: FilledButton(
-                          onPressed:
-                              _confirmingOrder ||
-                                  _loadingProfile ||
-                                  _pixFlowActive
-                              ? null
-                              : _handlePrimaryCheckoutAction,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _primaryColor,
-                            foregroundColor: Colors.white,
-                            disabledBackgroundColor: _primaryColor.withValues(
-                              alpha: 0.62,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(17),
-                            ),
-                          ),
-                          child: _confirmingOrder
-                              ? const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SizedBox(
-                                      width: 21,
-                                      height: 21,
-                                      child: CircularProgressIndicator(
-                                        color: Colors.white,
-                                        strokeWidth: 2.5,
-                                      ),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text(
-                                      'Enviando...',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        _primaryCheckoutActionLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    Icon(_primaryCheckoutActionIcon, size: 21),
-                                  ],
-                                ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 5),
-                SizedBox(
-                  width: double.infinity,
-                  height: 42,
-                  child: TextButton.icon(
-                    onPressed: _confirmingOrder ? null : _cancelOrder,
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFFB42318),
-                      disabledForegroundColor: const Color(
-                        0xFFB42318,
-                      ).withValues(alpha: 0.45),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    icon: const Icon(Icons.delete_outline_rounded, size: 19),
-                    label: const Text(
-                      'Cancelar pedido e limpar carrinho',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildBottomBar() => CheckoutSummaryFooter(
+    total: _deliveryFeeSelected ? _formatPrice(_total) : 'A calcular',
+    actionLabel: _primaryCheckoutActionLabel,
+    actionIcon: _primaryCheckoutActionIcon,
+    busy: _confirmingOrder,
+    onContinue: _confirmingOrder || _loadingProfile || _pixFlowActive
+        ? null
+        : _handlePrimaryCheckoutAction,
+  );
 }
 
 class _AddressData {
