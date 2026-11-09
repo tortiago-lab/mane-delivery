@@ -22,6 +22,7 @@ class _Guest extends Fake implements User {
 class _Auth extends Fake implements FirebaseAuth {
   User? guest;
   int popups = 0, credentials = 0;
+  FirebaseAuthException? credentialFailure;
   @override
   User? get currentUser => guest;
   @override
@@ -33,6 +34,7 @@ class _Auth extends Fake implements FirebaseAuth {
   @override
   Future<UserCredential> signInWithCredential(AuthCredential credential) async {
     credentials++;
+    if (credentialFailure != null) throw credentialFailure!;
     return _Credential();
   }
 }
@@ -101,6 +103,42 @@ void main() {
       );
       expect(auth.popups, 0);
       expect(auth.credentials, 0);
+    },
+  );
+  test('email-already-in-use also opens the existing Google account', () async {
+    final guest = _Guest()
+      ..failure = FirebaseAuthException(
+        code: 'email-already-in-use',
+        credential: GoogleAuthProvider.credential(
+          accessToken: 'synthetic-test-only',
+        ),
+      );
+    final auth = _Auth()..guest = guest;
+    await CheckoutGoogleSignIn(auth: auth, webSupported: true).signIn();
+    expect(auth.credentials, 1);
+    expect(auth.popups, 0);
+  });
+  test(
+    'a failed recovered credential retries a fresh sign-in instead of linking again',
+    () async {
+      final guest = _Guest()
+        ..failure = FirebaseAuthException(
+          code: 'email-already-in-use',
+          credential: GoogleAuthProvider.credential(
+            accessToken: 'synthetic-test-only',
+          ),
+        );
+      final auth = _Auth()
+        ..guest = guest
+        ..credentialFailure = FirebaseAuthException(code: 'invalid-credential');
+      final service = CheckoutGoogleSignIn(auth: auth, webSupported: true);
+      await expectLater(
+        service.signIn(),
+        throwsA(isA<FirebaseAuthException>()),
+      );
+      await service.signIn();
+      expect(guest.links, 1);
+      expect(auth.popups, 1);
     },
   );
 }

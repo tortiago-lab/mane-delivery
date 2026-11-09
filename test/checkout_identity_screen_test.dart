@@ -77,7 +77,7 @@ void main() {
       await tester.tap(find.text('Continuar com Google'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Não foi possível entrar com Google.'),
+        find.textContaining('Código: unauthorized-domain.'),
         findsOneWidget,
       );
       expect(result, isNull);

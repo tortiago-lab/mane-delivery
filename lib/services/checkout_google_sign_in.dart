@@ -24,14 +24,17 @@ class CheckoutGoogleSignIn {
         await guest.linkWithPopup(provider);
         return;
       } on FirebaseAuthException catch (error) {
-        if (error.code != 'credential-already-in-use') rethrow;
+        if (error.code != 'credential-already-in-use' &&
+            error.code != 'email-already-in-use') {
+          rethrow;
+        }
+        _useExistingAccount = true;
         final credential = error.credential;
         if (credential != null) {
           await _auth.signInWithCredential(credential);
           return;
         }
         // A fresh click is required for another popup (browser gesture policy).
-        _useExistingAccount = true;
         throw FirebaseAuthException(code: 'existing-account-retry');
       }
     }

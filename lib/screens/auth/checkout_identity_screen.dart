@@ -36,10 +36,18 @@ class _CheckoutIdentityScreenState extends State<CheckoutIdentityScreen> {
           'popup-closed-by-user' || 'cancelled-popup-request' => null,
           'popup-blocked' =>
             'Permita a janela do Google ou continue com seus dados.',
+          'unauthorized-domain' =>
+            'O Google ainda não está autorizado neste endereço do Mané. Código: unauthorized-domain.',
+          'operation-not-allowed' || 'admin-restricted-operation' =>
+            'A entrada com Google precisa ser liberada nas configurações do aplicativo. Código: ${error.code}.',
+          'account-exists-with-different-credential' =>
+            'Este e-mail já tem outro método de acesso cadastrado. Código: account-exists-with-different-credential.',
+          'network-request-failed' =>
+            'Não foi possível conectar ao Google. Confira sua conexão e tente novamente.',
           'existing-account-retry' =>
             'Sua conta já existe. Toque novamente em Continuar com Google.',
           _ =>
-            'Não foi possível entrar com Google. Tente novamente ou continue com seus dados.',
+            'Não foi possível entrar com Google. Tente novamente ou continue com seus dados. Código: ${error.code}.',
         };
       });
     } catch (_) {
