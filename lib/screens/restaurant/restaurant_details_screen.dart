@@ -13,6 +13,7 @@ import '../../services/menu_visit_service.dart';
 import '../../services/mane_smart_recommendation_service.dart';
 import '../../services/product_image_url.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
+import '../../widgets/cart/cart_suggestion_card.dart';
 import '../checkout/checkout_screen.dart';
 import '../auth/checkout_identity_screen.dart';
 import '../product/product_details_screen.dart';
@@ -807,100 +808,11 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
     required Produto suggestion,
     required VoidCallback onDismiss,
     required VoidCallback onAdd,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFAE6),
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: const Color(0xFFFFE7A1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.auto_awesome_rounded,
-                color: Color(0xFF9C7100),
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Mané Inteligente',
-                  style: TextStyle(
-                    color: textColor,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Dispensar sugestão',
-                onPressed: onDismiss,
-                icon: const Icon(Icons.close_rounded, size: 20),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              if (suggestion.imagem.trim().isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    suggestion.imagem,
-                    width: 68,
-                    height: 68,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox(
-                      width: 68,
-                      height: 68,
-                      child: Icon(Icons.fastfood_outlined),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-              ],
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      suggestion.nome,
-                      style: const TextStyle(
-                        color: textColor,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _formatPrice(suggestion.preco),
-                      style: const TextStyle(
-                        color: primaryColor,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
-                onPressed: onAdd,
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Adicionar'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Opcional: o produto só entra no carrinho se você confirmar.',
-            style: TextStyle(color: mutedColor, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
+  }) => CartSuggestionCard(
+    product: suggestion,
+    onDismiss: onDismiss,
+    onAdd: onAdd,
+  );
 
   Future<void> _openProductDetails(Produto product) async {
     HapticFeedback.lightImpact();
