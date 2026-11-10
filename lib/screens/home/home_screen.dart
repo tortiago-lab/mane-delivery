@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/restaurant.dart';
 import '../../services/product_image_url.dart';
+import '../../widgets/home/home_header_invitation.dart';
 import '../../providers/restaurant_provider.dart';
 import '../restaurant/restaurant_details_screen.dart';
 import 'promo_banner.dart';
@@ -564,20 +565,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Align(
-                            alignment: Alignment.topRight,
-                            child: TextButton(
-                              onPressed: _openWhatsApp,
-                              child: const Text(
-                                'Fale com a gente',
-                                style: TextStyle(
-                                  color: _accentColor,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ),
+                          HomeHeaderInvitation(onPressed: _openWhatsApp),
                           desktop
                               ? Row(
                                   children: [
