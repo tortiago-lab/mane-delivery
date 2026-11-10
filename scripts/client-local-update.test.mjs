@@ -10,7 +10,7 @@ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const updater = join(repo, 'scripts/aplicar-mercadopago-producao-local.mjs');
 const git = (cwd, ...args) => execFileSync('git', args, {cwd, encoding: 'utf8'});
 const base = git(repo, 'rev-parse', 'c5cffb2').trim();
-const target = git(repo, 'rev-parse', '455c14f').trim();
+const target = git(repo, 'rev-parse', 'HEAD').trim();
 const promo = 'lib/screens/home/promo_banner.dart';
 const header = 'lib/widgets/restaurant/restaurant_header.dart';
 const home = 'lib/screens/home/home_screen.dart';
@@ -132,4 +132,23 @@ test('preexisting banner streams are not duplicated by the optimization', t => {
       FirebaseFirestore.instance.collection('admin_banners').snapshots();`));
   succeeded(apply(cwd));
   assert.equal(read(cwd, promo).split(' _bannersStream =').length - 1, 1);
+});
+
+test('custom restaurant upgrades to direct suggestion addition while preserving local logic', t => {
+  const cwd = fixture(t);
+  const restaurant = 'lib/screens/restaurant/restaurant_details_screen.dart';
+  edit(cwd, restaurant, text => text + '\n// Preserve local restaurant checkout logic.\n');
+  succeeded(apply(cwd));
+  const updated = read(cwd, restaurant);
+  assert.ok(updated.includes('// Preserve local restaurant checkout logic.'));
+  assert.ok(updated.includes("import '../../services/cart_suggestion_action.dart';"));
+  assert.ok(updated.includes('added = addSuggestedProductToCart('));
+  assert.ok(updated.includes('.where((product) => !_suggestionNeedsOptions(product.id))'));
+  const action = updated.split('                              onAdd: () {')[1].split('\n                              },')[0];
+  assert.equal(action.includes('Navigator.'), false);
+  assert.equal(action.includes('ProductDetailsScreen'), false);
+  assert.ok(read(cwd, 'lib/services/cart_suggestion_action.dart').includes('quantidade: 1'));
+  const second = apply(cwd);
+  succeeded(second);
+  assert.match(second.stdout, /0 arquivo\(s\)/);
 });

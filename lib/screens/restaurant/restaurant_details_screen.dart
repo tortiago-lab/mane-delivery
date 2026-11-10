@@ -12,6 +12,7 @@ import '../../services/delivery_fee_resolver.dart';
 import '../../services/menu_visit_service.dart';
 import '../../services/mane_smart_recommendation_service.dart';
 import '../../services/product_image_url.dart';
+import '../../services/cart_suggestion_action.dart';
 import '../../widgets/restaurant/restaurant_header.dart';
 import '../../widgets/restaurant/restaurant_summary.dart';
 import '../../widgets/restaurant/continuous_banner_pager.dart';
@@ -796,9 +797,16 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
   }
 
   // Recomendação local e determinística, sem enviar dados pessoais a IA.
+  bool _suggestionNeedsOptions(int productId) =>
+      (_optionGroupsByProductId[productId] ?? const <ProductOptionGroup>[]).any(
+        (group) => group.obrigatorio || group.minSelecoes > 0,
+      );
+
   // A seleção só usa produtos disponíveis e não presentes no carrinho.
   Produto? _maneSmartSuggestionForCart() => maneSmartSuggestion(
-    availableCatalog: _maneSmartCatalog,
+    availableCatalog: _maneSmartCatalog
+        .where((product) => !_suggestionNeedsOptions(product.id))
+        .toList(),
     cart: _selectedCartItems,
     enabled: _maneSmartEnabled,
     dismissed: _maneSmartOfferShown,
@@ -1098,27 +1106,23 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                                 setState(() => _maneSmartOfferShown = true);
                                 updateCartSheet(() => offerDismissed = true);
                               },
-                              onAdd: () async {
-                                final selectedItem =
-                                    await Navigator.push<ItemCarrinho>(
-                                      bottomSheetContext,
-                                      MaterialPageRoute(
-                                        builder: (_) => ProductDetailsScreen(
-                                          produto: suggestion,
-                                          itemInicial:
-                                              _cartItems[suggestion.id],
-                                          optionGroups:
-                                              _optionGroupsByProductId[suggestion
-                                                  .id] ??
-                                              const <ProductOptionGroup>[],
-                                        ),
-                                      ),
-                                    );
-                                if (!mounted || selectedItem == null) return;
+                              onAdd: () {
+                                if (offerDismissed || _maneSmartOfferShown) {
+                                  return;
+                                }
+                                var added = false;
                                 setState(() {
-                                  _cartItems[suggestion.id] = selectedItem;
-                                  _maneSmartOfferShown = true;
+                                  added = addSuggestedProductToCart(
+                                    cart: _cartItems,
+                                    product: suggestion,
+                                    requiresOptions: _suggestionNeedsOptions(
+                                      suggestion.id,
+                                    ),
+                                  );
+                                  if (added) _maneSmartOfferShown = true;
                                 });
+                                if (!added) return;
+                                HapticFeedback.selectionClick();
                                 updateCartSheet(() => offerDismissed = true);
                               },
                             );

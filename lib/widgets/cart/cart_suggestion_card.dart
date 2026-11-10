@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../models/product.dart';
 
-/// An optional accompaniment. Only the explicit add callback opens selection.
+/// An optional accompaniment, added only after the customer taps the button.
 class CartSuggestionCard extends StatelessWidget {
   const CartSuggestionCard({
     super.key,
