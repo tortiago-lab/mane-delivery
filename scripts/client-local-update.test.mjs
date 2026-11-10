@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync, spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {mkdtempSync, readFileSync, writeFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
@@ -152,3 +153,27 @@ test('custom restaurant upgrades to direct suggestion addition while preserving 
   succeeded(second);
   assert.match(second.stdout, /0 arquivo\(s\)/);
 });
+
+for (const windowsFormat of [false, true]) {
+  test('reviewed uploaded home upgrades without conflict: '+(windowsFormat?'Windows CRLF/BOM':'LF'), t => {
+    const cwd = fixture(t, 'e473c49');
+    const original = git(repo, 'show', 'e473c49:'+home);
+    const anchor = '  final TextEditingController _searchController = TextEditingController();\n\n';
+    const uploaded = original.replace(anchor, anchor.slice(0, -1));
+    // Exactly the reviewed uploaded source, reconstructed without committing
+    // another full copy or weakening protection of other local edits.
+    assert.equal(createHash('sha256').update(uploaded).digest('hex'),
+      '9ee01089ff4616bf601c4c5bcfaef8c81b919968f2d7da2aaabc1f2044c6d8d9');
+    edit(cwd, home, () => windowsFormat?'\ufeff'+uploaded.replaceAll('\n','\r\n'):uploaded);
+    succeeded(apply(cwd));
+    const updated = read(cwd, home);
+    assert.equal(updated.replace(/^\uFEFF/,'').replaceAll('\r\n','\n'), git(repo, 'show', target+':'+home));
+    assert.ok(updated.includes('HomeHeaderInvitation(onPressed: _openWhatsApp)'));
+    assert.equal(updated.split(' _restaurantsStream =').length - 1, 1);
+    if (windowsFormat) assert.equal(updated.replaceAll('\r\n','').includes('\n'), false);
+    const second = apply(cwd);
+    succeeded(second);
+    assert.match(second.stdout, /0 arquivo\(s\)/);
+    assert.equal(read(cwd, home), updated);
+  });
+}

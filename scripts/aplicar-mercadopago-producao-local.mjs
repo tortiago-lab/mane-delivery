@@ -14,7 +14,7 @@ const files=[
   ["lib/services/cart_suggestion_action.dart", []],
   ["lib/widgets/restaurant/restaurant_header.dart", ["0dbb07c43709d287d4ebc1d4c1664bc0d69a93a30630be78f1c6e601c2d62690"]],
   ["lib/screens/home/promo_banner.dart", ["e64ebf0e979cd37973fa1646fa441da8bc136d87295818ea5c6df58dc7d9584b"]],
-  ["lib/screens/home/home_screen.dart", ["d06d52657b5c9830365fffa993b0e7cf2581295209b6a181718f325449077edf", "0eddd64ad02edbb5c11e18f1822de0c7987b1554a5ed724aebf813703aa0d92c"]],
+  ["lib/screens/home/home_screen.dart", ["9ee01089ff4616bf601c4c5bcfaef8c81b919968f2d7da2aaabc1f2044c6d8d9", "d06d52657b5c9830365fffa993b0e7cf2581295209b6a181718f325449077edf", "0eddd64ad02edbb5c11e18f1822de0c7987b1554a5ed724aebf813703aa0d92c"]],
   ["lib/services/product_image_url.dart", ["8da2ecba9d811511d725ae16974b7afc8c189a1de761872610eec27ca632a0bc"]],
   ["lib/widgets/restaurant/continuous_banner_pager.dart", ["b074b79ee964b1dfd765f6b29fa3e6382e21bb22c75e6ee2f548ffbf805acce2", ]],
   ["lib/widgets/restaurant/restaurant_summary.dart", []],
