@@ -10,7 +10,8 @@ import { pathToFileURL } from 'node:url';
 export const CONFIGS = Object.freeze({
   cliente: Object.freeze({
     baseRef: '77874ffd482f416147e7d2e45c0fcfd8007505d8',
-    targetRef: '13bc83c6202431a888c6607f09ad4f4cd1b9f848',
+    targetRef: 'd2ccda96a431cdd68af63c64bd7a775de9de8dd3',
+    previousRefs: Object.freeze(['13bc83c6202431a888c6607f09ad4f4cd1b9f848']),
     paths: Object.freeze([
       'lib/screens/restaurant/restaurant_details_screen.dart',
       'lib/screens/product/product_details_screen.dart',
@@ -115,7 +116,7 @@ function updateKnownImageTest(root, path, current) {
 // Prefer an exact scoped patch when it fits. Ignoring indentation changes in
 // the reviewed feature avoids treating a formatter-only reindent as a change
 // to a restaurant's independent local business logic. Apply in a temp tree.
-function scopedPatch(root, baseRef, targetRef, path, current) {
+function scopedPatch(root, baseRef, targetRef, path, current, appliedOnly = false) {
   const directory = mkdtempSync(join(tmpdir(), 'mane-menu-patch-'));
   try {
     const file = join(directory, path);
@@ -125,6 +126,7 @@ function scopedPatch(root, baseRef, targetRef, path, current) {
     gitValue(root, ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--ignore-space-change', `--output=${patch}`, baseRef, targetRef, '--', path]);
     const options = ['apply', '--ignore-space-change', '--whitespace=nowarn'];
     if (git(directory, [...options, '--reverse', '--check', '--', patch]).status === 0) return normalize(current);
+    if (appliedOnly) return null;
     if (git(directory, [...options, '--check', '--', patch]).status !== 0) return null;
     if (git(directory, [...options, '--', patch]).status !== 0) return null;
     return normalize(readFileSync(file));
@@ -155,7 +157,7 @@ export class IdentityConflictError extends Error {
   }
 }
 
-export function prepareIdentityUpdate({ root = process.cwd(), kind, baseRef, targetRef } = {}) {
+export function prepareIdentityUpdate({ root = process.cwd(), kind, baseRef, targetRef, previousRefs } = {}) {
   root = gitValue(resolve(root), ['rev-parse', '--show-toplevel']).toString('utf8').trim();
   if (!kind) {
     const remote = gitValue(root, ['remote', 'get-url', 'origin']).toString('utf8').trim().replace(/\.git$/, '');
@@ -165,9 +167,12 @@ export function prepareIdentityUpdate({ root = process.cwd(), kind, baseRef, tar
   }
   const config = CONFIGS[kind];
   if (!config) throw new Error('Projeto desconhecido.');
+  const customRefs = baseRef !== undefined || targetRef !== undefined;
   baseRef ??= config.baseRef;
   targetRef ??= config.targetRef;
-  for (const ref of [baseRef, targetRef]) {
+  previousRefs ??= customRefs ? [] : (config.previousRefs ?? []);
+  if (!Array.isArray(previousRefs)) throw new Error('Invalid previous feature references.');
+  for (const ref of [baseRef, targetRef, ...previousRefs]) {
     if (!/^[a-fA-F0-9]{7,40}$/.test(ref)) throw new Error('Invalid feature reference.');
     gitValue(root, ['cat-file', '-e', `${ref}^{commit}`]);
   }
@@ -182,7 +187,20 @@ export function prepareIdentityUpdate({ root = process.cwd(), kind, baseRef, tar
     let merged;
     if (base === null) {
       if (previous === null) merged = normalize(target);
-      else merged = updateKnownImageTest(root, path, previous);
+      else {
+        merged = updateKnownImageTest(root, path, previous);
+        if (merged === null) {
+          for (const earlierRef of previousRefs) {
+            const earlier = sourceAt(root, earlierRef, path);
+            // A file introduced by a prior version may be upgraded only when
+            // its current contents exactly match that reviewed version.
+            if (earlier !== null && same(previous, earlier)) {
+              merged = normalize(target);
+              break;
+            }
+          }
+        }
+      }
     } else if (previous === null) {
       merged = null;
     } else if (same(previous, base)) {
@@ -190,6 +208,20 @@ export function prepareIdentityUpdate({ root = process.cwd(), kind, baseRef, tar
     } else {
       merged = scopedPatch(root, baseRef, targetRef, path, previous)
         ?? threeWay(root, base, previous, target, path);
+      // Support a previously installed branding version only after proving its
+      // complete per-file delta is present. Partial/custom overlaps still stop.
+      if (merged === null) {
+        for (const earlierRef of previousRefs) {
+          const earlier = sourceAt(root, earlierRef, path);
+          if (earlier === null || same(earlier, base)) continue;
+          const exactEarlier = same(previous, earlier);
+          if (!exactEarlier && scopedPatch(root, baseRef, earlierRef, path, previous, true) === null) continue;
+          merged = exactEarlier ? normalize(target)
+            : scopedPatch(root, earlierRef, targetRef, path, previous)
+              ?? threeWay(root, earlier, previous, target, path);
+          if (merged !== null) break;
+        }
+      }
     }
     if (merged === null || merged === undefined) { conflicts.push(path); continue; }
     const data = encode(merged, previous);

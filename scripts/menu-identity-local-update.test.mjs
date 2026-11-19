@@ -324,3 +324,116 @@ test('preserves a distant business edit when the target reindents the entire fun
   assert.deepEqual(await applyIdentityUpdate(update), []);
   unchanged(update, before);
 });
+
+function previousIdentityFixture(t, {withMarker = false} = {}) {
+  const update = fixture(t, 'cliente');
+  const path = update.paths[0];
+  git(update.root, 'checkout', '--quiet', '--detach', update.targetRef);
+  const addMarker = text => withMarker
+    ? text.replace('line_20=', 'brand_identity_marker_v1=')
+    : text;
+  write(update.root, path, addMarker(sample(path, 'brand-v1')));
+  git(update.root, 'add', path);
+  git(update.root, 'commit', '--quiet', '-m', 'Previous restaurant identity feature');
+  const previousRef = git(update.root, 'rev-parse', 'HEAD');
+  write(update.root, path, addMarker(sample(path, 'brand-v2')));
+  git(update.root, 'add', path);
+  git(update.root, 'commit', '--quiet', '-m', 'Refined restaurant identity feature');
+  update.targetRef = git(update.root, 'rev-parse', 'HEAD');
+  git(update.root, 'checkout', '--quiet', '--detach', update.baseRef);
+  return {...update, path, previousRef};
+}
+
+test('a proven previous identity upgrades while preserving local business edits', async t => {
+  const update = previousIdentityFixture(t);
+  write(update.root, update.path,
+    sample(update.path, 'brand-v1').replace('line_25=', 'restaurant_local_fee_25='));
+  const before = snapshot(update);
+  // Explicit fixture refs must not pull arbitrary production previous refs in.
+  await assert.rejects(async () => prepareIdentityUpdate(update));
+  unchanged(update, before);
+
+  const options = {...update, previousRefs: [update.previousRef]};
+  await applyIdentityUpdate(options);
+  const merged = read(update.root, update.path).toString();
+  assert.ok(merged.includes('feature=brand-v2;'));
+  assert.ok(merged.includes('restaurant_local_fee_25='));
+  assert.equal(read(update.root, 'outside-menu.txt').toString(), 'Unrelated local data.\n');
+  const applied = snapshot(update);
+  assert.deepEqual(await applyIdentityUpdate(options), []);
+  unchanged(update, applied);
+});
+
+test('an exact previous identity can receive the latest visual refinement', async t => {
+  const update = previousIdentityFixture(t, {withMarker: true});
+  const previousSource = execFileSync('git', ['show', `${update.previousRef}:${update.path}`], {
+    cwd: update.root,
+  });
+  write(update.root, update.path, previousSource);
+  await applyIdentityUpdate({...update, previousRefs: [update.previousRef]});
+  const merged = read(update.root, update.path).toString();
+  assert.ok(merged.includes('feature=brand-v2;'));
+  assert.ok(merged.includes('brand_identity_marker_v1='));
+});
+
+test('an unrelated conflicting local identity is not assigned a guessed previous base', async t => {
+  const update = previousIdentityFixture(t);
+  write(update.root, update.path,
+    sample(update.path, 'my-unreviewed-brand').replace('line_25=', 'restaurant_local_fee_25='));
+  const before = snapshot(update);
+  await assert.rejects(async () => applyIdentityUpdate({
+    ...update,
+    previousRefs: [update.previousRef],
+  }));
+  unchanged(update, before);
+  assert.equal(read(update.root, 'outside-menu.txt').toString(), 'Unrelated local data.\n');
+});
+
+test('a partial previous identity must not be mistaken for the entire proven feature', async t => {
+  const update = previousIdentityFixture(t, {withMarker: true});
+  // The color line matches v1 but the second, distant v1 change is absent.
+  write(update.root, update.path,
+    sample(update.path, 'brand-v1').replace('line_25=', 'restaurant_local_fee_25='));
+  const before = snapshot(update);
+  await assert.rejects(async () => applyIdentityUpdate({
+    ...update,
+    previousRefs: [update.previousRef],
+  }));
+  unchanged(update, before);
+});
+
+function introducedIdentityFileFixture(t) {
+  const path = CONFIGS.cliente.paths.at(-1);
+  const update = fixture(t, 'cliente', {baseMissing: [path]});
+  git(update.root, 'checkout', '--quiet', '--detach', update.targetRef);
+  write(update.root, path, sample(path, 'brand-v1'));
+  git(update.root, 'add', path);
+  git(update.root, 'commit', '--quiet', '-m', 'First identity version introduces file');
+  const previousRef = git(update.root, 'rev-parse', 'HEAD');
+  write(update.root, path, sample(path, 'brand-v2'));
+  git(update.root, 'add', path);
+  git(update.root, 'commit', '--quiet', '-m', 'Next identity version refines introduced file');
+  update.targetRef = git(update.root, 'rev-parse', 'HEAD');
+  git(update.root, 'checkout', '--quiet', '--detach', update.baseRef);
+  return {...update, path, previousRefs: [previousRef]};
+}
+
+test('an exact known previous copy of an introduced feature file upgrades idempotently', async t => {
+  const update = introducedIdentityFileFixture(t);
+  write(update.root, update.path, sample(update.path, 'brand-v1'));
+  await applyIdentityUpdate(update);
+  assert.equal(read(update.root, update.path).toString(), sample(update.path, 'brand-v2'));
+  const before = snapshot(update);
+  assert.deepEqual(await applyIdentityUpdate(update), []);
+  unchanged(update, before);
+});
+
+test('a locally edited introduced feature file blocks the whole update', async t => {
+  const update = introducedIdentityFileFixture(t);
+  write(update.root, update.path,
+    sample(update.path, 'brand-v1').replace('line_25=', 'local_customization_25='));
+  const before = snapshot(update);
+  await assert.rejects(async () => applyIdentityUpdate(update));
+  unchanged(update, before);
+  assert.equal(read(update.root, 'outside-menu.txt').toString(), 'Unrelated local data.\n');
+});
