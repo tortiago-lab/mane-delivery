@@ -18,6 +18,15 @@ const _product = Produto(
   adicionaisDisponiveis: _extras,
 );
 
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  // Render the new scroll position before tapping, away from the fixed bars.
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pumpAndSettle();
+  expect(finder.hitTestable(), findsOneWidget);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   final identities = <String, RestaurantMenuBranding>{
     'legado': RestaurantMenuBranding.defaults,
@@ -80,15 +89,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(submitted, isNull);
 
-        await tester.ensureVisible(find.text('Bacon extra'));
-        await tester.tap(find.text('Bacon extra'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Bacon extra'));
         expect(find.text('R\$ 34,90'), findsOneWidget);
 
         // Choosing a second item in a single-choice group replaces the first.
-        await tester.ensureVisible(find.text('Queijo extra'));
-        await tester.tap(find.text('Queijo extra'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Queijo extra'));
         expect(find.text('R\$ 32,90'), findsOneWidget);
         expect(
           tester.widget<Icon>(find.byIcon(Icons.circle_rounded)).color,
@@ -105,9 +110,7 @@ void main() {
           findsOneWidget,
         );
 
-        await tester.ensureVisible(find.byIcon(Icons.add_rounded));
-        await tester.tap(find.byIcon(Icons.add_rounded));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.byIcon(Icons.add_rounded));
         expect(find.text('R\$ 65,80'), findsOneWidget);
         await tester.enterText(find.byType(TextField), 'Molho separado');
         await tester.tap(find.text('Adicionar ao carrinho'));
@@ -133,16 +136,14 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: ProductDetailsScreen(produto: _product)),
       );
+      await tester.pumpAndSettle();
       final screen = tester.widget<ProductDetailsScreen>(
         find.byType(ProductDetailsScreen),
       );
       expect(screen.branding, same(RestaurantMenuBranding.defaults));
-      await tester.ensureVisible(find.text('Bacon extra'));
-      await tester.tap(find.text('Bacon extra'));
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, find.text('Bacon extra'));
       expect(find.text('R\$ 34,90'), findsOneWidget);
-      await tester.tap(find.text('Bacon extra'));
-      await tester.pumpAndSettle();
+      await _tapVisible(tester, find.text('Bacon extra'));
       expect(find.text('R\$ 34,90'), findsNothing);
       expect(tester.takeException(), isNull);
     },
