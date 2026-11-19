@@ -9,6 +9,7 @@ const Color _textColor = Color(0xFF1B1B1B);
 
 class RestaurantHeader extends StatelessWidget {
   final String restaurantName;
+  final String subtitle;
   final RestaurantMenuBranding branding;
 
   // Banner/capa horizontal do restaurante.
@@ -24,6 +25,7 @@ class RestaurantHeader extends StatelessWidget {
   const RestaurantHeader({
     super.key,
     required this.restaurantName,
+    this.subtitle = '',
     this.branding = RestaurantMenuBranding.defaults,
     required this.imageUrl,
     this.logoUrl = '',
@@ -40,16 +42,27 @@ class RestaurantHeader extends StatelessWidget {
     final topPadding = MediaQuery.paddingOf(context).top;
     // Altura visível da capa além da barra de navegação.
     // Mantém espaço para a logo e o nome sem sobrepor os botões.
-    final coverHeight = screenWidth < 600
-        ? 130.0
-        : screenWidth < 1024
-        ? 170.0
-        : 210.0;
-    final collapsedHeight = topPadding + kToolbarHeight;
+    final collapsedTitleHeight =
+        MediaQuery.textScalerOf(context).scale(16.5) * 1.15;
+    final toolbarHeight = collapsedTitleHeight + 16 > kToolbarHeight
+        ? collapsedTitleHeight + 16
+        : kToolbarHeight;
+    final extraTitleSpace = (collapsedTitleHeight - 16.5 * 1.15)
+        .clamp(0, 100)
+        .toDouble();
+    final coverHeight =
+        (screenWidth < 600
+            ? 160.0
+            : screenWidth < 1024
+            ? 180.0
+            : 220.0) +
+        extraTitleSpace;
+    final collapsedHeight = topPadding + toolbarHeight;
     final expandedHeight = collapsedHeight + coverHeight;
 
     return SliverAppBar(
-      expandedHeight: expandedHeight,
+      expandedHeight: expandedHeight - topPadding,
+      toolbarHeight: toolbarHeight,
       pinned: true,
       stretch: true,
       elevation: 0,
@@ -99,7 +112,7 @@ class RestaurantHeader extends StatelessWidget {
                 );
           final collapsedProgress = 1.0 - expansion;
 
-          final largeLogoSize = screenWidth < 600 ? 62.0 : 80.0;
+          final largeLogoSize = screenWidth < 600 ? 72.0 : 80.0;
           final smallLogoSize = 38.0;
           final logoSize = _lerp(
             largeLogoSize,
@@ -107,7 +120,10 @@ class RestaurantHeader extends StatelessWidget {
             collapsedProgress,
           );
 
-          final expandedLeft = screenWidth < 600 ? 18.0 : 28.0;
+          final contentInset = screenWidth > 1280
+              ? (screenWidth - 1280) / 2
+              : 0.0;
+          final expandedLeft = contentInset + 16.0;
           final collapsedLeft = 72.0;
           final logoLeft = _lerp(
             expandedLeft,
@@ -116,8 +132,7 @@ class RestaurantHeader extends StatelessWidget {
           );
 
           final expandedBottom = screenWidth < 600 ? 29.0 : 26.0;
-          final collapsedTop =
-              topPadding + (kToolbarHeight - smallLogoSize) / 2;
+          final collapsedTop = topPadding + (toolbarHeight - smallLogoSize) / 2;
           final expandedTop =
               constraints.maxHeight - expandedBottom - largeLogoSize;
           final logoTop = _lerp(expandedTop, collapsedTop, collapsedProgress);
@@ -130,13 +145,10 @@ class RestaurantHeader extends StatelessWidget {
             collapsedProgress,
           );
 
-          final expandedNameBottom = screenWidth < 600 ? 41.0 : 32.0;
-          final expandedNameTop =
-              constraints.maxHeight - expandedNameBottom - 52;
-          final collapsedNameTop = topPadding + 17;
-          final nameTop = _lerp(
-            expandedNameTop,
-            collapsedNameTop,
+          // O grupo cresce para cima conforme nome/categoria e escala do texto.
+          final nameBottom = _lerp(
+            screenWidth < 600 ? 45.0 : 26.0,
+            (toolbarHeight - collapsedTitleHeight) / 2,
             collapsedProgress,
           );
 
@@ -174,7 +186,7 @@ class RestaurantHeader extends StatelessWidget {
               ),
               if (screenWidth >= 600 && expansion > 0.18)
                 Positioned(
-                  left: screenWidth < 600 ? 18 : 28,
+                  left: expandedLeft,
                   top: topPadding + 70,
                   child: Opacity(
                     opacity: ((expansion - 0.18) / 0.82).clamp(0.0, 1.0),
@@ -229,64 +241,69 @@ class RestaurantHeader extends StatelessWidget {
               ),
               Positioned(
                 left: nameLeft,
-                right: 126,
-                top: nameTop,
+                right: _lerp(contentInset + 16, 126, collapsedProgress),
+                bottom: nameBottom,
                 child: IgnorePointer(
-                  child: Text(
-                    restaurantName,
-                    maxLines: collapsedProgress > 0.62 ? 1 : 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: collapsedProgress > 0.52
-                          ? _textColor
-                          : Colors.white,
-                      fontSize: _lerp(
-                        screenWidth < 600 ? 18.0 : 22.0,
-                        16.5,
-                        collapsedProgress,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        restaurantName,
+                        maxLines: collapsedProgress > 0.25 ? 1 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: collapsedProgress > 0.52
+                              ? _textColor
+                              : Colors.white,
+                          fontSize: _lerp(
+                            screenWidth < 600 ? 20.0 : 24.0,
+                            16.5,
+                            collapsedProgress,
+                          ),
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.45,
+                          shadows: collapsedProgress > 0.52
+                              ? null
+                              : [
+                                  Shadow(
+                                    color: Colors.black.withValues(alpha: 0.55),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                        ),
                       ),
-                      height: 1.05,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.45,
-                      shadows: collapsedProgress > 0.52
-                          ? null
-                          : [
-                              Shadow(
-                                color: Colors.black.withValues(alpha: 0.55),
-                                blurRadius: 14,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                    ),
+                      if (screenWidth >= 600 && expansion > 0.40) ...[
+                        const SizedBox(height: 6),
+                        Opacity(
+                          opacity: ((expansion - 0.40) / 0.60).clamp(0.0, 1.0),
+                          child: Text(
+                            subtitle.trim().isNotEmpty
+                                ? subtitle
+                                : 'Peça seus favoritos com rapidez e segurança.',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.90),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withValues(alpha: 0.50),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
-              if (screenWidth >= 600 && expansion > 0.40)
-                Positioned(
-                  left: expandedNameLeft,
-                  right: 24,
-                  bottom: screenWidth < 600 ? 14 : 20,
-                  child: Opacity(
-                    opacity: ((expansion - 0.40) / 0.60).clamp(0.0, 1.0),
-                    child: Text(
-                      'Peça seus favoritos com rapidez e segurança.',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.90),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withValues(alpha: 0.50),
-                            blurRadius: 10,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
               Positioned(
                 left: 0,
                 right: 0,
@@ -400,12 +417,24 @@ class _FrozenRestaurantLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Container(
       width: size,
       height: size,
-      child: ClipOval(
-        child: _RestaurantLogoImage(imageUrl: imageUrl, branding: branding),
+      padding: EdgeInsets.all(size * 0.15),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: _borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: compact ? 6 : 16,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
+      child: _RestaurantLogoImage(imageUrl: imageUrl, branding: branding),
     );
   }
 }
@@ -437,7 +466,7 @@ class _RestaurantLogoImage extends StatelessWidget {
     return Image.network(
       productImageUrl(imageUrl, maximumWidth: pixels),
       cacheWidth: pixels,
-      fit: branding.configured ? BoxFit.contain : BoxFit.cover,
+      fit: BoxFit.contain,
       filterQuality: FilterQuality.medium,
       errorBuilder: (context, error, stackTrace) => placeholder,
     );

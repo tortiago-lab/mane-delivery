@@ -1512,6 +1512,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                     RestaurantHeader(
                       branding: _branding,
                       restaurantName: restaurantName,
+                      subtitle: category,
                       imageUrl: bannerUrl,
                       logoUrl: logoUrl,
                       isFavorite: _isFavorite,
@@ -1806,21 +1807,21 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: textColor,
-                        fontSize: 23,
+                        fontSize: 22,
                         height: 1.06,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.55,
                       ),
                     ),
                     const SizedBox(height: 5),
                     Text(
                       subtitle,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: mutedColor,
-                        fontSize: 12.3,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -1842,7 +1843,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   style: const TextStyle(
                     color: textColor,
                     fontSize: 10.8,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1864,14 +1865,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
           child: Container(
             decoration: BoxDecoration(
               color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.045),
-                  blurRadius: 18,
-                  offset: const Offset(0, 7),
-                ),
-              ],
+              borderRadius: BorderRadius.circular(16),
             ),
             child: TextField(
               controller: _searchController,
@@ -1887,7 +1881,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                 hintStyle: const TextStyle(
                   color: mutedColor,
                   fontSize: 14,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w400,
                 ),
                 prefixIcon: Icon(Icons.search_rounded, color: primaryColor),
                 suffixIcon: AnimatedSwitcher(
@@ -1916,15 +1910,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                   vertical: 16,
                 ),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: const BorderSide(color: Color(0xFFDCE3E6)),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: const BorderSide(color: Color(0xFFDCE3E6)),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(color: accentColor, width: 1.7),
                 ),
               ),
@@ -2273,7 +2267,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                 labelStyle: TextStyle(
                   color: selected ? onAccentColor : textColor,
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w600,
                 ),
               );
             },
@@ -2288,7 +2282,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       builder: (context, constraints) {
         final width = constraints.crossAxisExtent;
 
-        final padding = width > 1320 ? (width - 1280) / 2 : 16.0;
+        final padding = width > 1280 ? (width - 1280) / 2 + 16 : 16.0;
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
 
         final contentWidth = width - (padding * 2);
 
@@ -2357,7 +2352,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               crossAxisCount: columns,
               crossAxisSpacing: 15,
               mainAxisSpacing: 15,
-              mainAxisExtent: 218,
+              mainAxisExtent:
+                  218 + (textScale - 1).clamp(0, 2).toDouble() * 128,
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) {
@@ -2405,7 +2401,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
               style: const TextStyle(
                 color: textColor,
                 fontSize: 18,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -2435,15 +2431,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
         key: _productCardKeys.putIfAbsent(product.id, () => GlobalKey()),
         child: Material(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           child: InkWell(
             onTap: () => _openProductDetails(product),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(16),
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: _branding.configured
                       ? Color.alphaBlend(
@@ -2455,9 +2451,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.035),
-                    blurRadius: 18,
-                    offset: const Offset(0, 7),
+                    color: Colors.black.withValues(alpha: 0.015),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
@@ -2487,9 +2483,9 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: textColor,
-                          fontSize: narrow ? 15.2 : 17.0,
-                          height: 1.17,
-                          fontWeight: FontWeight.w800,
+                          fontSize: narrow ? 15.0 : 17.0,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: -0.25,
                         ),
                       ),
@@ -2502,8 +2498,8 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: mutedColor,
-                          fontSize: narrow ? 12.0 : 13.0,
-                          height: 1.32,
+                          fontSize: narrow ? 12.5 : 13.0,
+                          height: 1.4,
                           fontWeight: FontWeight.w400,
                         ),
                       ),
@@ -2524,7 +2520,7 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
                                   : textColor,
                               fontSize: narrow ? 16 : 17,
                               height: 1.05,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: -0.2,
                             ),
                           ),
@@ -2640,15 +2636,15 @@ class _RestaurantDetailsScreenState extends State<RestaurantDetailsScreen> {
       label: 'Ver detalhes de ${product.nome}',
       child: Material(
         color: Colors.white,
-        elevation: 3,
+        elevation: 0,
         shadowColor: Colors.black.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           onTap: () => _openProductDetails(product),
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            width: 40,
-            height: 40,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
@@ -2831,13 +2827,13 @@ class _RestaurantCarouselPhoto extends StatelessWidget {
       MediaQuery.devicePixelRatioOf(context),
     );
     final hasImage = imageUrl.trim().isNotEmpty;
-    final radius = BorderRadius.circular(compact ? 18 : 22);
+    final radius = BorderRadius.circular(16);
 
     return ClipRRect(
       borderRadius: radius,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: const Color(0xFF111111),
+          color: const Color(0xFFF7F7F7),
           border: Border.all(color: const Color(0xFFE5E5E5), width: 1),
         ),
         child: hasImage
@@ -2846,7 +2842,7 @@ class _RestaurantCarouselPhoto extends StatelessWidget {
                 cacheWidth: pixels,
                 width: double.infinity,
                 height: double.infinity,
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 alignment: Alignment.center,
                 filterQuality: FilterQuality.medium,
                 gaplessPlayback: true,

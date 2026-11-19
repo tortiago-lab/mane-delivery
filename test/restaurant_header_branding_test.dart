@@ -55,4 +55,78 @@ void main() {
       });
     }
   }
+  for (final width in [320.0, 1100.0]) {
+    for (final scale in [1.0, 1.8, 2.0]) {
+      testWidgets(
+        'long restaurant identity remains separated at $width / $scale',
+        (tester) async {
+          tester.view.physicalSize = Size(width, 1000);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          const name =
+              'Restaurante Artesanal da Ilha com Hamburgueria, Pizzaria e Sabores Especiais do Nosso Bairro em Florianópolis';
+          const category = 'Cozinha artesanal da casa';
+          const afterHeader = ValueKey('content-after-restaurant-header');
+          final topPadding = width < 600 ? 24.0 : 0.0;
+          await tester.pumpWidget(
+            MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                  padding: EdgeInsets.only(top: topPadding),
+                ),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: CustomScrollView(
+                  slivers: [
+                    RestaurantHeader(
+                      restaurantName: name,
+                      subtitle: category,
+                      imageUrl: '',
+                      isFavorite: false,
+                      onFavoritePressed: () {},
+                      onSharePressed: () {},
+                    ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(key: afterHeader, height: 2000),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          final titleRect = tester.getRect(find.text(name));
+          final coverBottom = tester.getTopLeft(find.byKey(afterHeader)).dy;
+          expect(titleRect.top, greaterThanOrEqualTo(0));
+          expect(titleRect.bottom, lessThanOrEqualTo(coverBottom));
+          if (width >= 600) {
+            final categoryRect = tester.getRect(find.text(category));
+            expect(
+              categoryRect.top,
+              greaterThanOrEqualTo(titleRect.bottom + 5),
+            );
+            expect(categoryRect.bottom, lessThanOrEqualTo(coverBottom));
+          }
+          expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byType(CustomScrollView),
+            const Offset(0, -500),
+          );
+          await tester.pumpAndSettle();
+          final collapsedTitle = tester.getRect(find.text(name));
+          final toolbar = tester.widget<SliverAppBar>(
+            find.byType(SliverAppBar),
+          );
+          expect(collapsedTitle.top, greaterThanOrEqualTo(topPadding));
+          expect(
+            collapsedTitle.bottom,
+            lessThanOrEqualTo(topPadding + toolbar.toolbarHeight + 1),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 }

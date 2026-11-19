@@ -20,9 +20,9 @@ class RestaurantSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1120),
+      constraints: const BoxConstraints(maxWidth: 1280),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final stacked =
@@ -36,9 +36,9 @@ class RestaurantSummary extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 26,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 24,
+                    height: 1.2,
+                    fontWeight: FontWeight.w700,
                     color: identityColor ?? const Color(0xFF202124),
                   ),
                 ),

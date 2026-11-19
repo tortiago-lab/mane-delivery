@@ -6,9 +6,13 @@ Logo, capa e banners continuam usando os campos e imagens já cadastrados.
 
 A cor é opcional e fica no documento `restaurantes/{restaurantId}`, no campo
 `menuBrandColor`. O cliente aceita HEX RGB de seis dígitos, com ou sem `#`.
-O painel salva `#RRGGBB`. Valores ausentes ou inválidos mantêm o visual legado;
+O painel salva `#RRGGBB`. Valores ausentes ou inválidos mantêm as cores padrão do Mané;
 **Usar padrão Mané** salva `null` e restaura esse comportamento.
-Não há migração nem atualização automática das lojas existentes.
+Não há migração nem escolha automática de cores para as lojas existentes.
+
+O refinamento visual valoriza o logo completo sobre uma moldura clara, alinha
+cabeçalho e conteúdo e usa cartões mais leves. Os banners do carrossel são exibidos inteiros,
+e a grade acomoda texto ampliado. Os dados e ações do pedido são preservados.
 
 A personalização é local ao cardápio, detalhes do produto e carrinho. A plataforma,
 checkout e provedores de pagamento mantêm seus temas e fluxos anteriores.
