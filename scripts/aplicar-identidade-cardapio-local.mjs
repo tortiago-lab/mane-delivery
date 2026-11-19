@@ -10,8 +10,8 @@ import { pathToFileURL } from 'node:url';
 export const CONFIGS = Object.freeze({
   cliente: Object.freeze({
     baseRef: '77874ffd482f416147e7d2e45c0fcfd8007505d8',
-    targetRef: '15d8249108700a39ea6373f62f2502717d01b576',
-    previousRefs: Object.freeze(['d2ccda96a431cdd68af63c64bd7a775de9de8dd3', '13bc83c6202431a888c6607f09ad4f4cd1b9f848']),
+    targetRef: 'fd83b5ea4e1d0a6fc7db6dcf0856f922c529ddd3',
+    previousRefs: Object.freeze(['15d8249108700a39ea6373f62f2502717d01b576', 'd2ccda96a431cdd68af63c64bd7a775de9de8dd3', '13bc83c6202431a888c6607f09ad4f4cd1b9f848']),
     paths: Object.freeze([
       'lib/screens/restaurant/restaurant_details_screen.dart',
       'lib/screens/product/product_details_screen.dart',
