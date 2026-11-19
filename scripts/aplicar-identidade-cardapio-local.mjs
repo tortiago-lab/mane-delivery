@@ -149,6 +149,35 @@ function threeWay(root, base, current, target, label) {
   }
 }
 
+// Older photo-optimization copies add their helper import at the same anchor
+// as the branding import. Merge those two independent directives without
+// discarding the local productImageUrl(...) call or any product/cart logic.
+function mergeProductImageImport(root, baseRef, targetRef, path, base, current, target) {
+  if (path !== 'lib/screens/product/product_details_screen.dart') return null;
+  const text = normalize(current), baseText = normalize(base), targetText = normalize(target);
+  const helperPattern = /^import ['"]\.\.\/\.\.\/services\/product_image_url\.dart['"];[ \t]*\n/gm;
+  const modelPattern = /^import ['"]\.\.\/\.\.\/models\/product\.dart['"];[ \t]*\n/gm;
+  const helper = [...text.matchAll(helperPattern)];
+  const classStart = text.search(/^class[ \t]/m);
+  if (helper.length !== 1 || classStart < 0 || helper[0].index >= classStart) return null;
+  const prefix = text.slice(0, classStart);
+  if (!prefix.split('\n').every(line => !line.trim() || /^import ['"][^'"]+['"];[ \t]*$/.test(line))) return null;
+  if ([...prefix.matchAll(modelPattern)].length !== 1 || [...baseText.matchAll(helperPattern)].length || [...targetText.matchAll(helperPattern)].length) return null;
+  const line = helper[0][0];
+  const without = text.slice(0, helper[0].index) + text.slice(helper[0].index + line.length);
+  const relocated = Buffer.from(line + without, 'utf8');
+  const merged = scopedPatch(root, baseRef, targetRef, path, relocated)
+    ?? threeWay(root, base, relocated, target, path);
+  if (merged === null) return null;
+  const helperAfter = [...merged.matchAll(helperPattern)];
+  if (helperAfter.length !== 1) return null;
+  const clean = merged.slice(0, helperAfter[0].index) + merged.slice(helperAfter[0].index + helperAfter[0][0].length);
+  const modelAfter = [...clean.slice(0, clean.search(/^class[ \t]/m)).matchAll(modelPattern)];
+  if (modelAfter.length !== 1) return null;
+  const position = modelAfter[0].index + modelAfter[0][0].length;
+  return clean.slice(0, position) + line + clean.slice(position);
+}
+
 export class IdentityConflictError extends Error {
   constructor(paths) {
     super(`Atualizacao interrompida antes de escrever. Arquivos com alteracoes que precisam ser conciliadas:\n${paths.map(path => `- ${path}`).join('\n')}\nNenhum arquivo do projeto foi alterado.`);
@@ -207,7 +236,8 @@ export function prepareIdentityUpdate({ root = process.cwd(), kind, baseRef, tar
       merged = normalize(target);
     } else {
       merged = scopedPatch(root, baseRef, targetRef, path, previous)
-        ?? threeWay(root, base, previous, target, path);
+        ?? threeWay(root, base, previous, target, path)
+        ?? mergeProductImageImport(root, baseRef, targetRef, path, base, previous, target);
       // Support a previously installed branding version only after proving its
       // complete per-file delta is present. Partial/custom overlaps still stop.
       if (merged === null) {

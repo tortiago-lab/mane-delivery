@@ -437,3 +437,68 @@ test('a locally edited introduced feature file blocks the whole update', async t
   unchanged(update, before);
   assert.equal(read(update.root, 'outside-menu.txt').toString(), 'Unrelated local data.\n');
 });
+
+const productImageImport = "import '../../services/product_image_url.dart';";
+const productBrandImport = "import '../../theme/restaurant_menu_branding.dart';";
+function productImportFixture(t, {bodyConflict = false} = {}) {
+  const update = fixture(t, 'cliente');
+  const path = 'lib/screens/product/product_details_screen.dart';
+  const base = [
+    "import 'package:flutter/material.dart';",
+    '',
+    "import '../../models/product.dart';",
+    '',
+    'class ProductDetails {',
+    '  Color get accentColor => legacyAccent;',
+    ...Array.from({length: 15}, (_, index) => `  // Existing product layout ${index}.`),
+    '  Widget buildProductImage(String imageUrl) {',
+    '    return Image.network(imageUrl);',
+    '  }',
+    ...Array.from({length: 15}, (_, index) => `  // Existing order handling ${index}.`),
+    '  double get deliveryFee => existingFee;',
+    '}',
+    '',
+  ].join('\n');
+  write(update.root, path, base);
+  git(update.root, 'add', path);
+  git(update.root, 'commit', '--quiet', '-m', 'Product image fixture base');
+  update.baseRef = git(update.root, 'rev-parse', 'HEAD');
+  const target = base.replace("import '../../models/product.dart';",
+    `import '../../models/product.dart';\n${productBrandImport}`)
+    .replace('legacyAccent', 'widget.branding.color');
+  write(update.root, path, target);
+  git(update.root, 'add', path);
+  git(update.root, 'commit', '--quiet', '-m', 'Product brand import and visual accent');
+  update.targetRef = git(update.root, 'rev-parse', 'HEAD');
+  git(update.root, 'checkout', '--quiet', '--detach', update.baseRef);
+  const local = base.replace("import '../../models/product.dart';",
+    `import '../../models/product.dart';\n${productImageImport}`)
+    .replace('Image.network(imageUrl)', 'Image.network(productImageUrl(imageUrl))')
+    .replace('existingFee', 'restaurantLocalFee');
+  write(update.root, path, bodyConflict ? local.replace('legacyAccent', 'localCustomAccent') : local);
+  return {...update, path};
+}
+
+test('adjacent product image and brand imports merge without losing image optimization or business edits', async t => {
+  const update = productImportFixture(t);
+  await applyIdentityUpdate(update);
+  const merged = read(update.root, update.path).toString();
+  assert.equal(merged.split(productImageImport).length - 1, 1);
+  assert.equal(merged.split(productBrandImport).length - 1, 1);
+  assert.ok(merged.includes('Image.network(productImageUrl(imageUrl))'));
+  assert.ok(merged.includes('Color get accentColor => widget.branding.color;'));
+  assert.ok(merged.includes('double get deliveryFee => restaurantLocalFee;'));
+  assert.ok(merged.indexOf(productImageImport) > merged.indexOf("import '../../models/product.dart';"));
+  const before = snapshot(update);
+  assert.deepEqual(await applyIdentityUpdate(update), []);
+  unchanged(update, before);
+});
+
+test('resolving an adjacent import collision must not hide a real product body conflict', async t => {
+  const update = productImportFixture(t, {bodyConflict: true});
+  const before = snapshot(update);
+  await assert.rejects(async () => applyIdentityUpdate(update));
+  unchanged(update, before);
+  assert.ok(read(update.root, update.path).toString().includes('localCustomAccent'));
+  assert.ok(read(update.root, update.path).toString().includes('Image.network(productImageUrl(imageUrl))'));
+});
