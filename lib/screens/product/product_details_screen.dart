@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/product.dart';
+import '../../theme/restaurant_menu_branding.dart';
 
 class ProductOptionGroup {
   final String id;
@@ -27,12 +28,14 @@ class ProductDetailsScreen extends StatefulWidget {
   final Produto produto;
   final ItemCarrinho? itemInicial;
   final List<ProductOptionGroup> optionGroups;
+  final RestaurantMenuBranding branding;
 
   const ProductDetailsScreen({
     super.key,
     required this.produto,
     this.itemInicial,
     this.optionGroups = const [],
+    this.branding = RestaurantMenuBranding.defaults,
   });
 
   @override
@@ -42,12 +45,17 @@ class ProductDetailsScreen extends StatefulWidget {
 }
 
 class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
-  // Identidade visual oficial do Mané Delivery.
-  static const Color primaryColor = Color(0xFF1C1C1C);
+  // Sem configuração, mantém exatamente as cores legadas do Mané.
+  Color get primaryColor => widget.branding.inkColor;
   static const Color primaryDarkColor = Color(0xFF1C1C1C);
-  static const Color accentColor = Color(0xFFFFC400);
-  static const Color accentLightColor = Color(0xFFFFD84D);
-  static const Color accentDarkColor = Color(0xFFFFC400);
+  Color get accentColor => widget.branding.color;
+  Color get accentLightColor => widget.branding.configured
+      ? widget.branding.color
+      : const Color(0xFFFFD84D);
+  Color get accentDarkColor => widget.branding.color;
+  Color get onAccentColor => widget.branding.onColor;
+  Color get priceColor =>
+      widget.branding.configured ? widget.branding.inkColor : accentColor;
   static const Color backgroundColor = Color(0xFFFFFFFF);
   static const Color surfaceColor = Colors.white;
   static const Color surfaceSoftColor = Color(0xFFF7F7F7);
@@ -174,10 +182,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     });
   }
 
-  void _toggleGroupOption(
-    ProductOptionGroup group,
-    AdicionalProduto option,
-  ) {
+  void _toggleGroupOption(ProductOptionGroup group, AdicionalProduto option) {
     setState(() {
       final selected = _selectedExtraIds.contains(option.id);
 
@@ -238,106 +243,109 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
   Widget build(BuildContext context) {
     final product = widget.produto;
 
-    return Scaffold(
-      backgroundColor: backgroundColor,
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 290,
-            pinned: true,
-            stretch: true,
-            elevation: 0,
-            backgroundColor: backgroundColor,
-            foregroundColor: primaryDarkColor,
-            surfaceTintColor: backgroundColor,
-            leading: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Material(
-                color: surfaceColor.withValues(alpha: 0.92),
-                shape: const CircleBorder(),
-                elevation: 3,
-                child: IconButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.arrow_back_rounded),
+    return Theme(
+      data: widget.branding.theme(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: backgroundColor,
+        body: CustomScrollView(
+          slivers: [
+            SliverAppBar(
+              expandedHeight: 290,
+              pinned: true,
+              stretch: true,
+              elevation: 0,
+              backgroundColor: backgroundColor,
+              foregroundColor: primaryDarkColor,
+              surfaceTintColor: backgroundColor,
+              leading: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Material(
+                  color: surfaceColor.withValues(alpha: 0.92),
+                  shape: const CircleBorder(),
+                  elevation: 3,
+                  child: IconButton(
+                    onPressed: () {
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
                 ),
               ),
-            ),
-            flexibleSpace: FlexibleSpaceBar(
-              collapseMode: CollapseMode.parallax,
-              stretchModes: const [StretchMode.zoomBackground],
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  _buildProductImage(product.imagem),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x55000000),
-                          Colors.transparent,
-                          Color(0x33000000),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    product.nome,
-                    style: const TextStyle(
-                      color: textColor,
-                      fontSize: 25,
-                      height: 1.2,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  if (product.descricao.trim().isNotEmpty) ...[
-                    const SizedBox(height: 9),
-                    Text(
-                      product.descricao,
-                      style: const TextStyle(
-                        color: mutedColor,
-                        fontSize: 15,
-                        height: 1.45,
+              flexibleSpace: FlexibleSpaceBar(
+                collapseMode: CollapseMode.parallax,
+                stretchModes: const [StretchMode.zoomBackground],
+                background: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _buildProductImage(product.imagem),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0x55000000),
+                            Colors.transparent,
+                            Color(0x33000000),
+                          ],
+                        ),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 15),
-                  Text(
-                    widget.optionGroups.isNotEmpty
-                        ? 'A partir de ${_formatPrice(product.preco)}'
-                        : _formatPrice(product.preco),
-                    style: const TextStyle(
-                      color: accentColor,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 27),
-                  _buildExtrasSection(),
-                  const SizedBox(height: 26),
-                  _buildObservationSection(),
-                  const SizedBox(height: 26),
-                  _buildQuantitySection(),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 20, 120),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      product.nome,
+                      style: const TextStyle(
+                        color: textColor,
+                        fontSize: 25,
+                        height: 1.2,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    if (product.descricao.trim().isNotEmpty) ...[
+                      const SizedBox(height: 9),
+                      Text(
+                        product.descricao,
+                        style: const TextStyle(
+                          color: mutedColor,
+                          fontSize: 15,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 15),
+                    Text(
+                      widget.optionGroups.isNotEmpty
+                          ? 'A partir de ${_formatPrice(product.preco)}'
+                          : _formatPrice(product.preco),
+                      style: TextStyle(
+                        color: priceColor,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 27),
+                    _buildExtrasSection(),
+                    const SizedBox(height: 26),
+                    _buildObservationSection(),
+                    const SizedBox(height: 26),
+                    _buildQuantitySection(),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomButton(),
       ),
-      bottomNavigationBar: _buildBottomButton(),
     );
   }
 
@@ -360,10 +368,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
         return Container(
           color: surfaceSoftColor,
           alignment: Alignment.center,
-          child: const CircularProgressIndicator(
-            color: accentColor,
-            strokeWidth: 3,
-          ),
+          child: CircularProgressIndicator(color: accentColor, strokeWidth: 3),
         );
       },
     );
@@ -373,11 +378,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     return Container(
       color: surfaceSoftColor,
       alignment: Alignment.center,
-      child: const Icon(
-        Icons.fastfood_rounded,
-        color: accentColor,
-        size: 65,
-      ),
+      child: Icon(Icons.fastfood_rounded, color: accentColor, size: 65),
     );
   }
 
@@ -551,7 +552,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                               group.obrigatorio ? 'Obrigatório' : 'Opcional',
                               style: TextStyle(
                                 color: group.obrigatorio
-                                    ? const Color(0xFF7A5B00)
+                                    ? (widget.branding.configured
+                                          ? widget.branding.inkColor
+                                          : const Color(0xFF7A5B00))
                                     : mutedColor,
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
@@ -582,10 +585,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
     );
   }
 
-  Widget _buildGroupOption(
-    ProductOptionGroup group,
-    AdicionalProduto option,
-  ) {
+  Widget _buildGroupOption(ProductOptionGroup group, AdicionalProduto option) {
     final selected = _selectedExtraIds.contains(option.id);
     final singleSelection = group.maxSelecoes == 1;
 
@@ -626,7 +626,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                 decoration: BoxDecoration(
                   color: selected ? accentColor : Colors.white,
                   shape: singleSelection ? BoxShape.circle : BoxShape.rectangle,
-                  borderRadius: singleSelection ? null : BorderRadius.circular(7),
+                  borderRadius: singleSelection
+                      ? null
+                      : BorderRadius.circular(7),
                   border: Border.all(
                     color: selected ? accentColor : const Color(0xFFD8D8D8),
                     width: 1.5,
@@ -637,7 +639,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         singleSelection
                             ? Icons.circle_rounded
                             : Icons.check_rounded,
-                        color: primaryDarkColor,
+                        color: onAccentColor,
                         size: singleSelection ? 11 : 17,
                       )
                     : null,
@@ -659,7 +661,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     ? 'Incluso'
                     : '+ ${_formatPrice(option.preco)}',
                 style: TextStyle(
-                  color: option.preco == 0 ? mutedColor : accentColor,
+                  color: option.preco == 0 ? mutedColor : priceColor,
                   fontSize: 12,
                   fontWeight: FontWeight.w900,
                 ),
@@ -720,7 +722,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     height: 27,
                     decoration: BoxDecoration(
                       gradient: selected
-                          ? const LinearGradient(
+                          ? LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                               colors: [accentColor, accentLightColor],
@@ -735,9 +737,9 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       ),
                     ),
                     child: selected
-                        ? const Icon(
+                        ? Icon(
                             Icons.check_rounded,
-                            color: primaryDarkColor,
+                            color: onAccentColor,
                             size: 18,
                           )
                         : null,
@@ -761,7 +763,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                         ? 'Incluso'
                         : '+ ${_formatPrice(adicional.preco)}',
                     style: TextStyle(
-                      color: adicional.preco == 0 ? mutedColor : accentColor,
+                      color: adicional.preco == 0 ? mutedColor : priceColor,
                       fontSize: 12,
                       fontWeight: FontWeight.w900,
                     ),
@@ -815,7 +817,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(18),
-              borderSide: const BorderSide(color: accentColor, width: 1.5),
+              borderSide: BorderSide(color: accentColor, width: 1.5),
             ),
           ),
         ),
@@ -880,7 +882,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
             child: Text(
               '$_quantity',
-              style: const TextStyle(
+              style: TextStyle(
                 color: primaryColor,
                 fontSize: 18,
                 fontWeight: FontWeight.w900,
@@ -921,7 +923,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             height: 44,
             decoration: BoxDecoration(
               gradient: enabled
-                  ? const LinearGradient(
+                  ? LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [accentColor, accentLightColor],
@@ -946,7 +948,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
             ),
             child: Icon(
               icon,
-              color: enabled ? primaryDarkColor : const Color(0xFF9DA8AE),
+              color: enabled ? onAccentColor : const Color(0xFF9DA8AE),
               size: 22,
             ),
           ),
@@ -979,7 +981,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
           height: 64,
           decoration: BoxDecoration(
             gradient: canAdd
-                ? const LinearGradient(
+                ? LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [accentColor, accentLightColor],
@@ -1026,13 +1028,15 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                       height: 42,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: primaryDarkColor.withValues(alpha: canAdd ? 0.10 : 0.06),
+                        color: onAccentColor.withValues(
+                          alpha: canAdd ? 0.10 : 0.06,
+                        ),
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: Text(
                         '$_quantity',
                         style: TextStyle(
-                          color: canAdd ? primaryDarkColor : mutedColor,
+                          color: canAdd ? onAccentColor : mutedColor,
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                         ),
@@ -1047,13 +1051,13 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                           Text(
                             canAdd
                                 ? updating
-                                    ? 'Atualizar carrinho'
-                                    : 'Adicionar ao carrinho'
+                                      ? 'Atualizar carrinho'
+                                      : 'Adicionar ao carrinho'
                                 : 'Complete as opções obrigatórias',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: canAdd ? primaryDarkColor : mutedColor,
+                              color: canAdd ? onAccentColor : mutedColor,
                               fontSize: 14.5,
                               fontWeight: FontWeight.w900,
                             ),
@@ -1062,12 +1066,12 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                           Text(
                             canAdd
                                 ? updating
-                                    ? 'Salvar personalização'
-                                    : 'Confirmar este item'
+                                      ? 'Salvar personalização'
+                                      : 'Confirmar este item'
                                 : '$missingGroups grupo${missingGroups == 1 ? '' : 's'} pendente${missingGroups == 1 ? '' : 's'}',
                             style: TextStyle(
                               color: canAdd
-                                  ? primaryDarkColor.withValues(alpha: 0.66)
+                                  ? onAccentColor.withValues(alpha: 0.66)
                                   : mutedColor,
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
@@ -1080,7 +1084,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     Text(
                       _formatPrice(_totalPrice),
                       style: TextStyle(
-                        color: canAdd ? primaryDarkColor : mutedColor,
+                        color: canAdd ? onAccentColor : mutedColor,
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                       ),
@@ -1088,7 +1092,7 @@ class _ProductDetailsScreenState extends State<ProductDetailsScreen> {
                     const SizedBox(width: 6),
                     Icon(
                       Icons.arrow_forward_rounded,
-                      color: canAdd ? primaryDarkColor : mutedColor,
+                      color: canAdd ? onAccentColor : mutedColor,
                       size: 20,
                     ),
                   ],

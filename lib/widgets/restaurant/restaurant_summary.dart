@@ -9,11 +9,13 @@ class RestaurantSummary extends StatelessWidget {
     required this.isOpen,
     required this.onInformation,
     required this.onShare,
+    this.identityColor,
   });
 
   final String name, category, deliveryTime;
   final bool isOpen;
   final VoidCallback onInformation, onShare;
+  final Color? identityColor;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -33,11 +35,11 @@ class RestaurantSummary extends StatelessWidget {
                   name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 26,
                     height: 1.15,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF202124),
+                    color: identityColor ?? const Color(0xFF202124),
                   ),
                 ),
                 if (category.trim().isNotEmpty) ...[

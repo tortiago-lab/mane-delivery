@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../services/product_image_url.dart';
+import '../../theme/restaurant_menu_branding.dart';
 
-const Color _backgroundColor = Color(0xFF1C1C1C);
 const Color _surfaceColor = Color(0xFFFFFFFF);
-const Color _accentColor = Color(0xFFFFC400);
 const Color _borderColor = Color(0xFFE8E8E8);
 const Color _textColor = Color(0xFF1B1B1B);
 
 class RestaurantHeader extends StatelessWidget {
   final String restaurantName;
+  final RestaurantMenuBranding branding;
 
   // Banner/capa horizontal do restaurante.
   final String imageUrl;
@@ -24,6 +24,7 @@ class RestaurantHeader extends StatelessWidget {
   const RestaurantHeader({
     super.key,
     required this.restaurantName,
+    this.branding = RestaurantMenuBranding.defaults,
     required this.imageUrl,
     this.logoUrl = '',
     required this.isFavorite,
@@ -33,6 +34,8 @@ class RestaurantHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = branding.color;
+    final onAccentColor = branding.onColor;
     final screenWidth = MediaQuery.sizeOf(context).width;
     final topPadding = MediaQuery.paddingOf(context).top;
     // Altura visível da capa além da barra de navegação.
@@ -78,7 +81,9 @@ class RestaurantHeader extends StatelessWidget {
           icon: isFavorite
               ? Icons.favorite_rounded
               : Icons.favorite_border_rounded,
-          iconColor: isFavorite ? _accentColor : _textColor,
+          iconColor: isFavorite
+              ? (branding.configured ? branding.inkColor : accentColor)
+              : _textColor,
           onPressed: onFavoritePressed,
         ),
         const SizedBox(width: 12),
@@ -142,7 +147,10 @@ class RestaurantHeader extends StatelessWidget {
               Positioned.fill(
                 child: Opacity(
                   opacity: (1.0 - (collapsedProgress * 0.72)).clamp(0.0, 1.0),
-                  child: _RestaurantBanner(imageUrl: imageUrl),
+                  child: _RestaurantBanner(
+                    imageUrl: imageUrl,
+                    branding: branding,
+                  ),
                 ),
               ),
               Positioned.fill(
@@ -176,7 +184,7 @@ class RestaurantHeader extends StatelessWidget {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: _accentColor,
+                        color: accentColor,
                         borderRadius: BorderRadius.circular(999),
                         boxShadow: [
                           BoxShadow(
@@ -186,19 +194,19 @@ class RestaurantHeader extends StatelessWidget {
                           ),
                         ],
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.restaurant_menu_rounded,
-                            color: _backgroundColor,
+                            color: onAccentColor,
                             size: 14,
                           ),
                           SizedBox(width: 6),
                           Text(
                             'CARDÁPIO',
                             style: TextStyle(
-                              color: _backgroundColor,
+                              color: onAccentColor,
                               fontSize: 9.5,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.9,
@@ -214,6 +222,7 @@ class RestaurantHeader extends StatelessWidget {
                 top: logoTop,
                 child: _FrozenRestaurantLogo(
                   imageUrl: logoUrl.trim().isEmpty ? imageUrl : logoUrl,
+                  branding: branding,
                   size: logoSize,
                   compact: collapsedProgress > 0.55,
                 ),
@@ -278,12 +287,12 @@ class RestaurantHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-              const Positioned(
+              Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 height: 3,
-                child: ColoredBox(color: _accentColor),
+                child: ColoredBox(color: accentColor),
               ),
             ],
           );
@@ -299,17 +308,24 @@ double _lerp(double a, double b, double t) {
 
 class _RestaurantBanner extends StatelessWidget {
   final String imageUrl;
+  final RestaurantMenuBranding branding;
 
-  const _RestaurantBanner({required this.imageUrl});
+  const _RestaurantBanner({required this.imageUrl, required this.branding});
 
   @override
   Widget build(BuildContext context) {
     final placeholder = Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFFFD95A), Color(0xFFFFC400), Color(0xFF1C1C1C)],
+          colors: branding.configured
+              ? [
+                  Color.lerp(branding.color, Colors.white, 0.25)!,
+                  branding.color,
+                  const Color(0xFF1C1C1C),
+                ]
+              : const [Color(0xFFFFD95A), Color(0xFFFFC400), Color(0xFF1C1C1C)],
         ),
       ),
       child: Stack(
@@ -373,11 +389,13 @@ class _FrozenRestaurantLogo extends StatelessWidget {
   final String imageUrl;
   final double size;
   final bool compact;
+  final RestaurantMenuBranding branding;
 
   const _FrozenRestaurantLogo({
     required this.imageUrl,
     required this.size,
     required this.compact,
+    required this.branding,
   });
 
   @override
@@ -385,22 +403,29 @@ class _FrozenRestaurantLogo extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: ClipOval(child: _RestaurantLogoImage(imageUrl: imageUrl)),
+      child: ClipOval(
+        child: _RestaurantLogoImage(imageUrl: imageUrl, branding: branding),
+      ),
     );
   }
 }
 
 class _RestaurantLogoImage extends StatelessWidget {
   final String imageUrl;
+  final RestaurantMenuBranding branding;
 
-  const _RestaurantLogoImage({required this.imageUrl});
+  const _RestaurantLogoImage({required this.imageUrl, required this.branding});
 
   @override
   Widget build(BuildContext context) {
-    const placeholder = ColoredBox(
+    final placeholder = ColoredBox(
       color: Color(0xFFF7F7F7),
       child: Center(
-        child: Icon(Icons.restaurant_rounded, color: _accentColor, size: 28),
+        child: Icon(
+          Icons.restaurant_rounded,
+          color: branding.configured ? branding.inkColor : branding.color,
+          size: 28,
+        ),
       ),
     );
 
@@ -412,7 +437,7 @@ class _RestaurantLogoImage extends StatelessWidget {
     return Image.network(
       productImageUrl(imageUrl, maximumWidth: pixels),
       cacheWidth: pixels,
-      fit: BoxFit.cover,
+      fit: branding.configured ? BoxFit.contain : BoxFit.cover,
       filterQuality: FilterQuality.medium,
       errorBuilder: (context, error, stackTrace) => placeholder,
     );
