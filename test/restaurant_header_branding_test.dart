@@ -112,6 +112,19 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.drag(
             find.byType(CustomScrollView),
+            const Offset(0, -40),
+          );
+          await tester.pumpAndSettle();
+          final badge = find.byKey(const ValueKey('restaurant-menu-badge'));
+          if (badge.evaluate().isNotEmpty) {
+            expect(
+              tester.getRect(badge).overlaps(tester.getRect(find.text(name))),
+              isFalse,
+            );
+          }
+          expect(tester.takeException(), isNull);
+          await tester.drag(
+            find.byType(CustomScrollView),
             const Offset(0, -500),
           );
           await tester.pumpAndSettle();

@@ -184,13 +184,16 @@ class RestaurantHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              if (screenWidth >= 600 && expansion > 0.18)
+              if (screenWidth >= 600 &&
+                  expansion > 0.18 &&
+                  MediaQuery.textScalerOf(context).scale(1) <= 1.3)
                 Positioned(
                   left: expandedLeft,
                   top: topPadding + 70,
                   child: Opacity(
                     opacity: ((expansion - 0.18) / 0.82).clamp(0.0, 1.0),
                     child: Container(
+                      key: const ValueKey('restaurant-menu-badge'),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 11,
                         vertical: 7,
